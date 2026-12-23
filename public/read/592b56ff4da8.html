@@ -507,9 +507,8 @@ aside:popover-open { animation: reveal .22s ease-out }
 .close { position: absolute; right: 16px; top: 30px; font-size: 22px; color: var(--muted) }
 #search { width: 100%; text-align: left; padding: 0 12px; height: 38px; cursor: text; background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 9px }
 #search::placeholder { color: var(--muted) }
-#backups { display: flex; flex-wrap: wrap; margin: 12px -9px 0 }
-#backups button { padding: 0 9px; gap: 8px }
-#backups svg { width: 16px }
+#save-book { margin: 12px 0 0 -9px; padding: 0 9px; gap: 8px }
+#save-book svg { width: 16px }
 #save-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted) }
 #entries { margin: 24px 0 0; color: var(--muted) }
 #entries button { display: block; width: calc(100% + 24px); margin: 0 -12px 8px; height: auto; text-align: left; padding: 14px 12px; overflow-wrap: anywhere; border-radius: 10px }
@@ -714,18 +713,11 @@ aside:popover-open { animation: reveal .22s ease-out }
   <button class="close" aria-label="Close notes">×</button>
   <div class="title">Highlights and notes</div>
   <input id="search" type="search" placeholder="Search passages and notes" aria-label="Search passages and notes">
-  <div id="backups">
-    <button id="save-book" aria-describedby="save-hint">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
-      Save annotated book
-    </button>
-    <button id="import-book" aria-describedby="save-hint">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
-      Import annotations
-    </button>
-    <input id="backup" type="file" accept=".html" hidden>
-  </div>
-  <p id="save-hint" role="status">Edits save in this browser. Save an annotated copy to back them up or import one to restore them.</p>
+  <button id="save-book" aria-describedby="save-hint">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+    Save annotated book
+  </button>
+  <p id="save-hint">Edits save in this browser. Save a new copy to include your latest highlights and notes.</p>
   <div id="entries"></div>
 </dialog>
 <main>
@@ -2144,7 +2136,7 @@ Ist keiner mehr sichtbar.</p><a href="https://www.lyrikline.org/en/poems/im-nebe
 <aside id="margin240" aria-label="Purgatorio XXXII" popover><a href="https://commons.wikimedia.org/wiki/File:Pur_32.jpg" target="_blank" rel="noreferrer"><strong>Purgatorio XXXII</strong><small>Gustave Doré · Divine Comedy ↗</small></a></aside>
 <aside id="margin254" aria-label="Penelope" popover><a href="https://commons.wikimedia.org/wiki/File:John_Roddam_Spencer_Stanhope_Penelope.jpg" target="_blank" rel="noreferrer"><strong>Penelope</strong><small>John Roddam Spencer Stanhope · 1864 ↗</small></a></aside>
 <aside id="margin254-plate" aria-label="The Heavenly Jerusalem" popover><a href="https://commons.wikimedia.org/wiki/File:13th-century_painters_-_English_Apocalypse_-_WGA15756.jpg" target="_blank" rel="noreferrer"><strong>The Heavenly Jerusalem</strong><small>English Apocalypse · 13th century ↗</small></a></aside>
-<script id="book-marks" type="application/json">{"marks":[]}</script>
+<script id="book-marks" type="application/json">{"id":"013ae2ca-e7e5-41a6-bc20-059baf7f404a","marks":[{"start":[31,717],"end":[31,741],"quote":"Saint Thérèse of Lisieux","ink":"rose","note":""},{"start":[33,93],"end":[33,310],"quote":"y the plunge into the void, so now we can discern the entangled nature of human destinies and say that the nonbeliever does not lead a sealed-off, self-sufficient life, either. However vigorously he may assert that he","ink":"sage","note":""},{"start":[32,1845],"end":[32,2199],"quote":"he uses the interweaving lines of these two apparently antithetical destinies as guiding threads, up to the point when finally Rodrigue’s fate touches that of his brother, in that the conqueror of the world ends up as a slave on a ship, a slave who must be glad when a ragged old nun with a rusty frying pan takes him with her, too, as worthless chattel.","ink":"saved","note":"I would be curious to understand this more"},{"start":[42,1691],"end":[42,1720],"quote":"Giambattista Vico (1668-1744)","ink":"saved","note":""},{"start":[36,2094],"end":[36,2701],"quote":"We now begin to discern a first vague outline of the attitude signified by the word credo. It means that man does not regard seeing, hearing, and touching as the totality of what concerns him, that he does not view the area of his world as marked off by what he can see and touch but seeks a second mode of access to reality, a mode he calls in fact belief, and in such a way that he finds in it the decisive enlargement of his whole view of the world. If this is so, then the little word credo contains a basic option vis-à-vis reality as such; it signifies, not the observation of this or that fact, but a","ink":"saved","note":""},{"start":[40,2083],"end":[40,2111],"quote":"Can we still believe at all?","ink":"line-red","note":""},{"start":[39,2530],"end":[39,2656],"quote":"indeed always remain revelation, the revelation, is at the same moment the cause of the most extreme obscurity and concealment","ink":"line-red","note":""},{"start":[41,2069],"end":[41,2258],"quote":"various basic attitudes toward reality—the magical, the metaphysical, and finally today the scientific (“scientific” here being used in the sense in which we speak of the natural sciences).","ink":"saved","note":""},{"start":[32,727],"end":[32,1020],"quote":"Fastened to the cross—with the cross fastened to nothing, drifting over the abyss. The situation of the contemporary believer could hardly be more accurately and impressively described. Only a loose plank bobbing over the void seems to hold him up, and it looks as if he must eventually sink. ","ink":"saved","note":""},{"start":[33,467],"end":[33,660],"quote":"e free of the secret uncertainty about whether positivism really has the last word. Just as the believer is choked by the salt water of doubt constantly washed into his mouth by the ocean of un","ink":"blue","note":""},{"start":[43,530],"end":[43,879],"quote":"It follows from this traditional view that human thinking is the rethinking of being itself, rethinking of the thought that is being itself. Man can rethink the logos, the meaning of being, because his own logos, his own reason, is logos of the one logos, thought of the original thought, of the creative spirit that permeates and governs his being.","ink":"saved","note":""},{"start":[38,21],"end":[38,126],"quote":"a decision that in every age demanded a turnabout by man that can only be achieved by an effort of will.\n","ink":"line","note":""},{"start":[36,1862],"end":[36,2043],"quote":"God is not just he who at present lies in fact outside the field of vision but could be seen if it were possible to go farther; no, he is the being who stands essentially outside it","ink":"saved","note":""},{"start":[35,1413],"end":[35,1491],"quote":"The Old Testament as a whole classified itself, not as “belief”, but as “law”.","ink":"rose","note":""},{"start":[43,0],"end":[43,137],"quote":"the Middle Ages, being itself is true, in other words, apprehensible, because God, pure intellect, made it, and he made it by thinking it","ink":"saved","note":""},{"start":[37,2361],"end":[37,2566],"quote":"Belief has always had something of an adventurous break or leap about it, because in every age it represents the risky enterprise of accepting what plainly cannot be seen as the truly real and fundamental.","ink":"line","note":""},{"start":[40,1213],"end":[40,1226],"quote":"remorselessly","ink":"line-red","note":""},{"start":[43,1726],"end":[43,1770],"quote":"real science, which reflects on being itself","ink":"line","note":""},{"start":[39,1341],"end":[39,1393],"quote":"l, as one of us, it understands itself as revelation","ink":"line","note":""},{"start":[33,1032],"end":[33,1623],"quote":"Just as the believer knows himself to be constantly threatened by unbelief, which he must experience as a continual temptation, so for the unbeliever faith remains a temptation and a threat to his apparently permanently closed world. In short, there is no escape from the dilemma of being a man. Anyone who makes up his mind to evade the uncertainty of belief will have to experience the uncertainty of unbelief, which can never finally eliminate for certain the possibility that belief may after all be the truth. It is not until belief is rejected that its unrejectability becomes evident.","ink":"rose","note":""},{"start":[33,2244],"end":[33,2276],"quote":"But perhaps it is true after all","ink":"line-red","note":""},{"start":[31,1610],"end":[31,1659],"quote":"I am assailed by the worst temptations of atheism","ink":"rose","note":""},{"start":[39,890],"end":[39,1393],"quote":"Christian belief is not merely concerned, as one might at first suspect from all the talk of belief or faith, with the eternal, which as the “entirely Other” would remain completely outside the human world and time; on the contrary, it is much more concerned with God in history, with God as man. By thus seeming to bridge the gulf between eternal and temporal, between visible and invisible, by making us meet God as a man, the eternal as the temporal, as one of us, it understands itself as revelation","ink":"line-red","note":""},{"start":[43,462],"end":[43,528],"quote":"since all being is thought, all being is meaningful, logos, truth.","ink":"saved","note":""},{"start":[40,148],"end":[40,318],"quote":"in a very profound sense the precondition for the “death of God”, which henceforth puts an ineradicable stamp on the course of history and the human relationship with God","ink":"line-red","note":""},{"start":[43,1166],"end":[43,1200],"quote":"mixture of logos and the a-logical","ink":"line","note":""},{"start":[37,0],"end":[37,888],"quote":"fundamental mode of behavior toward being, toward existence, toward one’s own sector of reality, and toward reality as a whole. It signifies the deliberate view that what cannot be seen, what can in no wise move into the field of vision, is not unreal; that, on the contrary, what cannot be seen in fact represents true reality, the element that supports and makes possible all the rest of reality. And it signifies the view that this element that makes reality as a whole possible is also what grants man a truly human existence, what makes him possible as a human being existing in a human way. In other words, belief signifies the decision that at the very core of human existence there is a point that cannot be nourished and supported on the visible and tangible, that encounters and comes into contact with what cannot be seen and finds that it is a necessity for its own existence.","ink":"saved","note":""},{"start":[43,1985],"end":[43,2045],"quote":"knows in the last analysis less about it than a cook in Rome","ink":"line","note":""},{"start":[35,1619],"end":[35,1626],"quote":"religio","ink":"rose","note":""}]}</script>
 <script>
 "use strict"
 // Keep the original pages and controls, before opening panels or duplicating artwork.
@@ -2519,16 +2511,6 @@ function paint() {
   drawUnderlines()
 }
 
-function passage({ start, end, quote }) {
-  const from = locate(start)
-  const to = locate(end)
-  if (!from || !to) return
-  const range = document.createRange()
-  range.setStart(...from)
-  range.setEnd(...to)
-  if (range.toString() === quote) return range
-}
-
 function loadMarks() {
   marks.clear()
   const records = new Map(embedded)
@@ -2538,8 +2520,13 @@ function loadMarks() {
     else records.delete(key)
   }
   for (const [key, item] of records) {
-    const range = passage(item)
-    if (range) marks.set(key, { ink: 'saved', ...item, key, range })
+    const start = locate(item.start)
+    const end = locate(item.end)
+    if (!start || !end) continue
+    const range = document.createRange()
+    range.setStart(...start)
+    range.setEnd(...end)
+    if (range.toString() === item.quote) marks.set(key, { ink: 'saved', ...item, key, range })
   }
   paint()
 }
@@ -2559,45 +2546,6 @@ $('#save-book').onclick = () => {
   link.download = 'Introduction to Christianity — Annotated.html'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-}
-
-const backup = $('#backup')
-$('#import-book').onclick = () => backup.click()
-backup.onchange = async () => {
-  const [file] = backup.files
-  if (!file) return
-  backup.value = ''
-  const hint = $('#save-hint')
-  const records = new Set()
-  try {
-    // Read only the exported JSON. Never load the document or run its scripts.
-    const html = await file.text()
-    const json = html.match(/<script id="book-marks" type="application\/json">([^<]*)<\/script>/)
-    const { marks: items } = JSON.parse(json[1])
-    if (!Array.isArray(items)) throw Error()
-    for (const item of items) {
-      const mark = markData({ ink: 'saved', note: '', ...item })
-      if (!inks.some(b => b.dataset.ink === mark.ink) || typeof mark.note !== 'string' ||
-          !mark.quote || !passage(mark)) throw Error()
-      records.add(JSON.stringify(mark))
-    }
-  } catch {
-    hint.textContent = 'Choose an annotated HTML copy of this edition. Nothing was changed.'
-    return
-  }
-
-  for (const mark of marks.values()) records.delete(JSON.stringify(markData(mark)))
-  try {
-    for (const record of records) localStorage.setItem(prefix + crypto.randomUUID(), record)
-    hint.textContent = records.size
-      ? `Imported ${records.size} ${records.size === 1 ? 'annotation' : 'annotations'} into this browser.`
-      : 'No new annotations in this copy.'
-  } catch {
-    hint.textContent = 'This browser couldn’t save all the annotations. Keep the file and try again.'
-  }
-  loadMarks()
-  search.value = ''
-  renderEntries()
 }
 
 function persist(item, remove = false) {
