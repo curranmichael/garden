@@ -2439,6 +2439,23 @@ const notice = $('#notice')
 const search = $('#search')
 let active, dragging, undoTimer
 
+// Every reader's highlights and notes live in one document. A device joins it
+// by opening this page once with #key=…&name=… after the address.
+const annotations = {
+  document: 'automerge:tkx4huySLyZy9ju3BYttCubh7vo',
+  server: 'wss://garden-annotations.fly.dev',
+}
+const invitation = new URLSearchParams(location.hash.slice(1))
+if (invitation.get('key')) {
+  localStorage.setItem(storage + 'key', invitation.get('key'))
+  if (invitation.get('name')) localStorage.setItem(storage + 'reader', invitation.get('name'))
+  history.replaceState(null, '', location.pathname + location.search)
+}
+const reader = localStorage.getItem(storage + 'reader') || undefined
+// This device's copy of that document, once it has one. Until then, and on a
+// device without the key, marks stay in this browser.
+let shared
+
 function point(node, offset) {
   const page = (node.nodeType === Node.TEXT_NODE ? node.parentElement : node).closest?.('section')
   if (!page) return
@@ -2511,10 +2528,12 @@ function paint() {
   drawUnderlines()
 }
 
+const savedHere = () => Object.keys(localStorage).filter(k => k.startsWith(prefix))
+
 function loadMarks() {
   marks.clear()
-  const records = new Map(embedded)
-  for (const key of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
+  const records = new Map(shared ? Object.entries(shared.marks()) : embedded)
+  for (const key of shared ? [] : savedHere()) {
     const item = JSON.parse(localStorage.getItem(key))
     if (item) records.set(key, item)
     else records.delete(key)
@@ -2533,8 +2552,91 @@ function loadMarks() {
 loadMarks()
 addEventListener('storage', e => { if (e.key?.startsWith(prefix)) loadMarks() })
 
-function markData({ start, end, quote, ink, note }) {
-  return { start, end, quote, ink, note }
+// Redraw after an edit made on another device, keeping the open mark open.
+function follow(rekey = key => key) {
+  const saved = active && marks.has(active.key)
+  loadMarks()
+  if (active) {
+    const key = rekey(active.key)
+    const current = marks.get(key)
+    if (current) {
+      active = current
+      reflectInk(current)
+      if (!editor.hidden && comment.value !== current.note) {
+        const caret = comment.selectionStart
+        comment.value = current.note
+        comment.setSelectionRange(caret, caret)
+      }
+    } else if (saved) {
+      dismiss()
+    } else {
+      active = { ...active, key: key || crypto.randomUUID() }
+    }
+  }
+  if (notebook.open) renderEntries()
+}
+
+const syncHints = {
+  online: 'Edits sync across devices. Save a new copy to include the latest highlights and notes.',
+  offline: 'Offline. Edits save in this browser and sync when you reconnect.',
+  refused: 'This device no longer has the key to sync. Edits save in this browser.',
+}
+let syncStatus = 'offline'
+function showSync(status = syncStatus) {
+  syncStatus = status
+  if (shared) $('#save-hint').textContent = syncHints[status]
+}
+
+// Joining brings along what this browser added or changed on its own. It
+// removes nothing from the document: a mark deleted here before joining stays.
+function share(store) {
+  const there = store.marks()
+  const same = (a, b) => a.quote === b.quote && String(a.start) === String(b.start) && String(a.end) === String(b.end)
+  // A mark from the file is the one at the same passage in the document.
+  const rekey = key => {
+    const original = embedded.get(key)
+    return original ? Object.keys(there).find(id => same(there[id], original)) : key.slice(prefix.length)
+  }
+  const moved = new Map()
+  const saved = savedHere()
+  for (const key of saved) {
+    const item = JSON.parse(localStorage.getItem(key))
+    if (!item) continue
+    const original = embedded.get(key)
+    const id = rekey(key) || crypto.randomUUID()
+    const current = original && there[id]
+    moved.set(key, id)
+    const ink = !original || item.ink !== original.ink
+    const note = !original || item.note !== original.note
+    // Only what changed here: the document may have moved on since the file was saved.
+    if (current) store.put(id, { ...current, ...(ink && { ink: item.ink }), ...(note && { note: item.note }) })
+    else if (ink || note) store.put(id, { by: reader, ...item })
+  }
+  shared = store
+  showSync()
+  follow(key => moved.get(key) || rekey(key))
+  store.flush().then(() => saved.forEach(key => localStorage.removeItem(key)))
+}
+
+const deviceKey = localStorage.getItem(storage + 'key')
+if (deviceKey) {
+  let queued
+  import('./annotations.js')
+    .then(sync => sync.open({
+      ...annotations,
+      key: deviceKey,
+      onChange: () => queued ||= requestAnimationFrame(() => {
+        queued = 0
+        follow()
+      }),
+      onStatus: showSync,
+    }))
+    // Without the document, marks stay in this browser as before.
+    .then(share, error => console.warn('Annotations are not syncing.', error))
+}
+
+function markData({ start, end, quote, ink, note, by, created }) {
+  return { start, end, quote, ink, note, by, created }
 }
 
 $('#save-book').onclick = () => {
@@ -2551,8 +2653,9 @@ $('#save-book').onclick = () => {
 function persist(item, remove = false) {
   const { key, ink, note } = item
   try {
+    if (shared) remove ? shared.remove(key) : shared.put(key, markData(item))
     // Remember deletions of marks that will reappear from the file on reload.
-    if (remove && !embedded.has(key)) localStorage.removeItem(key)
+    else if (remove && !embedded.has(key)) localStorage.removeItem(key)
     else localStorage.setItem(key, JSON.stringify(remove ? null : markData(item)))
   } catch {
     alert('This browser couldn’t save the change. Check local storage and try again.')
@@ -2566,7 +2669,8 @@ function persist(item, remove = false) {
 }
 
 function label(item) {
-  return item.start[0] === item.end[0] ? 'Page ' + item.start[0] : 'Pages ' + item.start[0] + '–' + item.end[0]
+  const pages = item.start[0] === item.end[0] ? 'Page ' + item.start[0] : 'Pages ' + item.start[0] + '–' + item.end[0]
+  return item.by && item.by !== reader ? pages + '  ·  ' + item.by : pages
 }
 
 function dismiss() {
@@ -2631,7 +2735,8 @@ function selectionMenu() {
   const quote = range.toString()
   if (!quote.trim()) return
   const existing = [...marks.values()].find(m => m.start[0] === start[0] && m.start[1] === start[1] && m.quote === quote)
-  showTools(existing || { start, end, quote, note: '', range: range.cloneRange(), key: prefix + crypto.randomUUID() })
+  const key = (shared ? '' : prefix) + crypto.randomUUID()
+  showTools(existing || { start, end, quote, note: '', by: reader, created: Date.now(), range: range.cloneRange(), key })
 }
 
 document.addEventListener('pointerdown', e => {

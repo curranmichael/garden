@@ -1,0 +1,16 @@
+{
+  "name": "garden-annotations-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@automerge/automerge": "^3.6.0",
+    "@automerge/automerge-repo": "2.5.6",
+    "@automerge/automerge-repo-network-websocket": "2.5.6",
+    "@automerge/automerge-repo-storage-nodefs": "2.5.6",
+    "ws": "^8.23.4"
+  }
+}

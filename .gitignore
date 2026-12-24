@@ -3,6 +3,14 @@
 /.pnp
 .pnp.*
 
+# reader sync, built by scripts/build-reader.mjs
+/public/read/annotations.js
+/public/read/automerge.wasm
+
+# sync server
+/sync-server/node_modules
+/sync-server/data
+
 # next.js
 /.next/
 /out/

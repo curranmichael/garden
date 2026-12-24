@@ -1,0 +1,29 @@
+app = "garden-annotations"
+primary_region = "iad"
+
+[env]
+  DOCUMENT = "automerge:tkx4huySLyZy9ju3BYttCubh7vo"
+
+# One small machine that sleeps when no reader is connected and wakes for the next one.
+[http_service]
+  internal_port = 3030
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  path = "/health"
+  timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[mounts]
+  source = "annotations"
+  destination = "/data"
+  initial_size = "1gb"
