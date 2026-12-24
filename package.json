@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "dev": "node scripts/build-reader.mjs && next dev",
+    "build": "node scripts/build-reader.mjs && next build",
+    "start": "next start",
+    "test:devices": "node scripts/test-devices.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
@@ -18,11 +19,19 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@automerge/automerge": "^3.6.0",
+    "@automerge/automerge-repo": "2.5.6",
+    "@automerge/automerge-repo-network-broadcastchannel": "2.5.6",
+    "@automerge/automerge-repo-network-websocket": "2.5.6",
+    "@automerge/automerge-repo-storage-indexeddb": "2.5.6",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "ws": "^8.23.4"
   }
 }
