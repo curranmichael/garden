@@ -125,7 +125,7 @@ async function go(i, pull, anchor = 1) {
   }
   const {article, source, scan} = incoming
   pages.append(article)
-  const next = article.dataset.date && compose(article, anchor)
+  const next = article.dataset.date && compose(article, anchor, true)
   if (page) {
     reader?.settle()
     page.inert = true
@@ -235,7 +235,8 @@ stage.addEventListener('pointerup', e => {
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y
   if (touch.scrub) {
     touch.scrub = false
-    reader.moveBy(Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) ? -Math.sign(dx) : 0)
+    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) follow(-Math.sign(dx))
+    else reader.moveBy(0)
   } else if (Math.hypot(dx,dy) <= 9) {
     if (touch.print) reader?.magnify(e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
@@ -247,7 +248,7 @@ function follow(direction) {
   const button = find(direction > 0 ? '#ahead' : '#back')
   if (!find('#steps').hidden && !button.disabled) button.click()
   else if (direction > 0) turn.click()
-  else prev.click()
+  else go(current-1, null, panels[dreams[current-1]?.date]?.length)
 }
 window.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning) return

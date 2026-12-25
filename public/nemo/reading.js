@@ -11,7 +11,7 @@ const sequences = {
   // The stalks get taller, then the same four columns collapse from the left.
   '1905-10-22': {
     pairs: [3,5,7,9,11],
-    links: {5:'return',7:'rise',8:'rise',9:'fall',10:'fall',11:'fall',12:'wake'},
+    links: {5:'return',7:'rise',8:'rise',9:'collapse',10:'fall',11:'fall',12:'wake'},
   },
   // Rising water, a single drifting bed, a leap and then the descent.
   '1905-11-05': {
@@ -82,11 +82,11 @@ function bounds(stops) {
 // borders, including the stepped and circular insets, without moving a word.
 const insets = {
   '1905-12-03': {
-    6: [0,33.6,50,57.3,'M0 33.6H50V36C31 36 15.9 45 15.9 55.6V57.3H0Z'],
+    6: [0,33.8,50,57.3,'M0 33.8H50V36C31 36 15.9 45 15.9 55.6V57.3H0Z'],
     7: [49.8,33.6,100,57.3,'M49.8 33.6H100V57.3H83.3V55.6C83.3 44.7 68.3 36 49.8 36Z'],
-    8: [0,57.2,50,82.2,'M0 57.2H16Q17 67 32.7 72.9L31.9 74.4Q41 77.5 50 77.5V82.2H0Z'],
+    8: [0,57.2,50.35,82.2,'M0 57.2H16Q17 67 32.7 72.9L31.9 74.4Q41 77.5 50.35 77.5V82.2H0Z'],
     9: [15.4,35.7,83.7,78,'M32.6 72.85C22.4 69.4 15.8 63.1 15.8 55.6C15.8 44.9 31 36 49.7 36C68.4 36 83.4 44.7 83.4 55.6C83.4 62.8 77 68.8 67.6 72.3L68.6 74.1Q50 81.1 31.8 74.5Z'],
-    10:[50,57.2,100,82.2,'M83.2 57.2H100V82.2H50V77.5Q59 77.5 68.6 74.1L67.6 72.3Q82 67 83.2 57.2Z'],
+    10:[50.35,57.2,100,82.2,'M83.2 57.2H100V82.2H50.35V77.5Q59 77.5 68.6 74.1L67.6 72.3Q82 67 83.2 57.2Z'],
   },
   '1906-07-22': {5:[0,64.3,100,100,'M0 64.3L100 64.7V81.73H76.41V100H0Z']},
   '1906-08-12': {6:[33.6,59.3,100,100,'M33.6 59.3H100V80.7H76.53V100H33.6Z']},
@@ -112,13 +112,13 @@ const matches = {
   '1906-07-22': {4:[.15,.5,.16,.5]},                         // the dragon's eye
   '1905-12-24': {8:[.50,.53,.52,.53], 10:[.22,.43,.3,.36], 12:[.32,.4,.26,.4]},
 }
-const duration = {pan:510, drift:710, rise:610, flight:560, fall:495, return:780, reveal:870, match:355, wake:325}
+const duration = {pan:510, drift:790, rise:610, flight:560, fall:495, return:780, reveal:870, match:355, wake:325, collapse:990}
 const clamp = (v, lo, hi) => Math.max(lo,Math.min(v,hi))
 const mix = (a,b,t) => a+(b-a)*t
 const smooth = t => t*t*(3-2*t)
 
 // Evaluate the same path in either direction, including when scrubbing by hand.
-function travel(a,b,kind,time,points) {
+function travel(a,b,kind,time,points,room) {
   if (kind === 'match' || kind === 'wake') {
     const before = time < .5
     const f = before ? a : b
@@ -134,18 +134,21 @@ function travel(a,b,kind,time,points) {
 
   const t = smooth(kind === 'fall' ? time*time : time)
   const arc = 4*t*(1-t)
-  const width = mix(a.width,b.width,t), height = mix(a.height,b.height,t)
+  const height = mix(a.height,b.height,t)
   const base = mix(1/a.scale,1/b.scale,t)
-  // Pull back far enough to see the path around a row break. A flight
-  // follows an arc, while the tall stalks and bed legs carry the eye up.
-  const span = Math.max(Math.abs(b.cx-a.cx)/width, Math.abs(b.cy-a.cy)/height)
-  const pull = kind === 'return' || kind === 'reveal' ? .22+.48*span/base : .045
-  const scale = 1/(base*(1+pull*arc))
+  // The frame opens across the shared skyline or the falling caps, then
+  // narrows around the next pose. A row break also needs room to turn.
+  const dx = Math.abs(b.cx-a.cx), dy = Math.abs(b.cy-a.cy)
+  const wide = kind === 'drift' || kind === 'collapse'
+  const width = Math.min(room, mix(a.width,b.width,t) + arc*dx/base*(wide ? 1 : .35))
+  const turn = kind === 'return' || kind === 'reveal' || kind === 'collapse'
+  const pull = turn ? .12*base + .6*Math.max(dx/width,dy/height) : 0
+  const scale = 1/(base+pull*arc)
   const lift = kind === 'rise' ? .13 : kind === 'flight' ? .09 : 0
   return {width, height, scale, cx:mix(a.cx,b.cx,t), cy:mix(a.cy,b.cy,t)-height*lift*arc/scale, blend:t}
 }
 
-function compose(page, anchor) {
+function compose(page, anchor, opening = false) {
   const {date} = page.dataset
   const folio = page.querySelector('.folio')
   const print = page.querySelector('.print')
@@ -158,7 +161,7 @@ function compose(page, anchor) {
   const ranges = groups[date][narrow ? 'narrow' : 'wide']
   const count = ranges.length
   let step = ranges.findIndex(([,last]) => last >= anchor)
-  let enlarged = false, animation, route
+  let enlarged = false, animation, route, closeUp
   print.classList.remove('zoomed')
   picture.style.width = w + 'px'
   const shades = picture.querySelectorAll('.focus path')
@@ -167,25 +170,25 @@ function compose(page, anchor) {
     const pw = w*(r-l)/100, ph = h*(b-t)/100
     const scale = Math.min(width/pw, height/ph)
     const fw = pw*scale
-    const fh = narrow ? Math.min(height, h*scale) : ph*scale
+    const fh = narrow ? Math.min(height, h*scale, ph*scale+height*.46) : ph*scale
     const cx = clamp(w*(l+r)/200, fw/scale/2, w-fw/scale/2)
     const cy = clamp(h*(t+b)/200, fh/scale/2, h-fh/scale/2)
     return {cx,cy,width:fw,height:fh,scale,path:'M0 0H100V100H0Z'+path}
   }
   const frames = ranges.map(([first,last]) => frame(aperture(date, first, last)))
 
-  function paint({width, height, cx, cy, scale, blend=0}) {
+  function paint({width, height, cx, cy, scale, blend=0}, scrollable = false) {
     const fw = Math.min(width,w*scale), fh = Math.min(height,h*scale)
     const x = clamp(cx*scale-fw/2,0,w*scale-fw)
     const y = clamp(cy*scale-fh/2,0,h*scale-fh)
     print.style.width = fw+'px'
     print.style.height = fh+'px'
-    paper.style.width = (enlarged ? w*scale : fw)+'px'
-    paper.style.height = (enlarged ? h*scale : fh)+'px'
-    picture.style.transform = `translate(${enlarged ? 0 : -x}px,${enlarged ? 0 : -y}px) scale(${scale})`
-    shades[0].style.opacity = 1-blend
-    shades[1].style.opacity = blend
-    if (enlarged) print.scrollTo(x,y)
+    paper.style.width = (scrollable ? w*scale : fw)+'px'
+    paper.style.height = (scrollable ? h*scale : fh)+'px'
+    picture.style.transform = `translate(${scrollable ? 0 : -x}px,${scrollable ? 0 : -y}px) scale(${scale})`
+    shades[0].style.opacity = Math.max(0,1-2*blend)
+    shades[1].style.opacity = Math.max(0,2*blend-1)
+    if (scrollable) print.scrollTo(x,y)
   }
   function settle() {
     cancelAnimationFrame(animation)
@@ -193,8 +196,31 @@ function compose(page, anchor) {
     if (!page.inert) film?.focus(...ranges[step])
     shades[0].setAttribute('d',frames[step].path)
     if (!enlarged) paint(frames[step])
+    if (closeUp) {
+      print.classList.add('zoomed')
+      paint(closeUp,true)
+      closeUp = null
+    }
+  }
+  function tween(ms, render, delay = 0) {
+    cancelAnimationFrame(animation)
+    if (!moving || !ms) return settle()
+    const start = performance.now()+delay
+    function tick(t) {
+      if (t >= start+ms) return settle()
+      if (t > start) render((t-start)/ms)
+      animation = requestAnimationFrame(tick)
+    }
+    animation = requestAnimationFrame(tick)
   }
   settle()
+  // This one title is lettered across five panels. Show the unbroken
+  // masthead as the sheet turns, then ease down to the opening exchange.
+  const title = opening && date === '1908-07-26' && !step && frame(aperture(date,1,5))
+  if (title) {
+    shades[0].setAttribute('d',title.path)
+    paint(title)
+  }
   const marks = find('#marks'), back = find('#back'), ahead = find('#ahead')
   function update() {
     find('#progress').value = `${step+1} / ${count}`
@@ -224,7 +250,7 @@ function compose(page, anchor) {
   function seek(time) {
     route.time = time
     const {from,to,kind,points} = route
-    const camera = travel(frames[from],frames[to],kind,time,points)
+    const camera = travel(frames[from],frames[to],kind,time,points,width)
     film?.focus(...ranges[camera.blend < .5 ? from : to])
     paint(camera)
   }
@@ -242,19 +268,10 @@ function compose(page, anchor) {
     step = i
     anchor = ranges[step][0]
     update()
-    if (!moving || !route) return settle()
+    if (!route) return settle()
     const end = step === route.to ? 1 : 0
     const start = route.time
-    const ms = duration[route.kind] * Math.abs(end-start)
-    const now = performance.now()
-    function tick(t) {
-      const p = Math.max(0,t-now)/ms
-      if (!moving || !ms || p >= 1) return settle()
-      seek(mix(start,end,p))
-      animation = requestAnimationFrame(tick)
-    }
-    cancelAnimationFrame(animation)
-    animation = requestAnimationFrame(tick)
+    tween(duration[route.kind]*Math.abs(end-start), p => seek(mix(start,end,p)))
   }
 
   function mount() {
@@ -269,24 +286,43 @@ function compose(page, anchor) {
     back.onclick = () => move(step-1)
     ahead.onclick = () => step === count-1 ? turn.click() : move(step+1)
     update()
+    if (title) {
+      if (!moving) {
+        shades[0].setAttribute('d',`M0 0H100V100H0ZM0 0H100V4H${panels[date][ranges[0][1]-1][2]}V20H0Z`)
+        return
+      }
+      shades[1].setAttribute('d',frames[0].path)
+      tween(850, t => paint(travel(title,frames[0],'pan',t,null,width)),1200)
+    }
   }
 
   function magnify(point) {
     if (turning) return
+    const image = picture.getBoundingClientRect()
+    const box = print.getBoundingClientRect()
+    const scale = image.width/w
+    const from = {width:box.width, height:box.height, scale,
+      cx:(box.x+box.width/2-image.x)/scale, cy:(box.y+box.height/2-image.y)/scale}
     settle()
     enlarged = !enlarged
-    print.classList.toggle('zoomed', enlarged)
+    const f = frames[step]
     if (enlarged) {
-      const image = picture.getBoundingClientRect()
-      const f = frames[step]
-      const scale = Math.max(f.scale*1.65, Math.min(1650,width*3.4)/w)
-      const cx = point ? (point.clientX-image.x)*w/image.width : f.cx
-      const cy = point ? (point.clientY-image.y)*h/image.height : f.cy
-      paint({width,height,cx,cy,scale})
+      closeUp = { width, height, scale:Math.max(f.scale*1.65, Math.min(1650,width*3.4)/w),
+        cx:point ? (point.clientX-image.x)/scale : f.cx,
+        cy:point ? (point.clientY-image.y)/scale : f.cy }
     } else {
-      paint(frames[step])
+      print.classList.remove('zoomed')
       print.scrollTo(0,0)
     }
+    const to = closeUp || f
+    shades[1].setAttribute('d','')
+    const glide = t => {
+      const camera = travel(from,to,'pan',t,null,width)
+      if (!enlarged) camera.blend = 1-camera.blend
+      paint(camera)
+    }
+    glide(0)
+    tween(320,glide)
     update()
   }
   return { mount, magnify, settle, drag, moveBy: n => move(step+n), get range() { return ranges[step] },

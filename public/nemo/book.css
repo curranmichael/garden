@@ -215,7 +215,7 @@ header button { pointer-events: auto }
 }
 #steps button { display: flex; align-items: center; justify-content: center; gap: .5em; height: 42px; min-width: 44px; color: var(--gold) }
 #steps span { font: clamp(18px, 2.3vh, 24px) Berkshire, Georgia, serif }
-#steps :is(#ahead,#back) { padding-inline: 12px; border-radius: 2em }
+#steps :is(#ahead,#back) { width: clamp(144px, 17vh, 176px); border-radius: 2em }
 #steps :is(#ahead,#back):hover:enabled { background: #fff1b919 }
 #progress { display: none; color: var(--cream); letter-spacing: .04em; font-variant-numeric: tabular-nums }
 #steps #marks button { min-width: 0 }
@@ -330,12 +330,16 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav button { font-size: clamp(15px, min(4.55vw, 2.25vh), 26px); padding: .36em 0 }
   .byline { font-size: min(4.5vw,2.3vh) }
 }
-@media (max-width: 550px) {
-  #steps { gap: 0 }
-  #steps span { display: none }
-  #steps :is(#ahead,#back) { padding-inline: 5px }
+@media (max-width: 890px) {
   #marks { display: none }
   #progress { display: block; min-width: 82px; text-align: center; font-size: 17px }
+}
+@media (max-width: 600px), (max-height: 640px) and (orientation:landscape) {
+  #steps { gap: 0 }
+  #steps span { display: none }
+  #steps :is(#ahead,#back) { width: 48px }
+}
+@media (max-width: 550px) {
   #edition { left: 37%; font-size: 13px }
 }
 @media (max-width: 360px) {
@@ -356,7 +360,6 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   .byline { font-size: 3.6cqh }
   #contents span { display: none }
   #turn { --size: 55px }
-  #steps span { display: none }
   #previous { padding: 3px; bottom: 10px }
   .begin { font-size: 14px }
 }
