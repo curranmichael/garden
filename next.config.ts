@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
         destination: '/read/592b56ff4da8-preview.html',
       },
     ],
-    afterFiles: [],
+    afterFiles: [{ source: '/nemo', destination: '/nemo.html' }],
     fallback: [],
   }),
 };
