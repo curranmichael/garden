@@ -105,7 +105,7 @@ async function makePage(i) {
   try { await scan.decode() } catch { return }
   if (date) {
     article.dataset.date = date
-    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"><svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/></svg></div></div></div></div>'
+    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"><svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/><path/></svg></div></div></div></div>'
   } else {
     const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
     article.innerHTML = `<div class="bookplate">

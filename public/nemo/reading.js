@@ -5,8 +5,8 @@ const sequences = {
   // The challenge, chase and collision occupy one broad frame apiece.
   // Let the four little poses at the foot of the sheet read as two flips.
   '1905-10-15': {
-    joined: [10,12],
-    links: {4:'return',5:'flight',6:'match',7:'flight',8:'match',9:'fall',10:'return',12:'fall'},
+    pairs: [10,12],
+    links: {4:'return',5:'flight',6:'match',7:'flight',8:'match',9:'fall',10:'return',11:'fall',12:'fall',13:'wake'},
   },
   // The stalks get taller, then the same four columns collapse from the left.
   '1905-10-22': {
@@ -21,8 +21,8 @@ const sequences = {
   // The four corner pictures orbit the moon. Follow the numbered captions
   // through the broken bed, into the round opening, then out across the nose.
   '1905-12-03': {
-    pairs: [2,4,11], joined: [13],
-    links: {4:'rise',5:'rise',6:'return',7:'drift',8:'return',9:'reveal',10:'drift',11:'return',13:'fall'},
+    pairs: [2,4,11,13],
+    links: {4:'rise',5:'rise',6:'return',7:'drift',8:'match',9:'drift',10:'drift',11:'return',13:'fall',14:'wake'},
   },
   // Arrival and registration, the procession, then a gallop under the banners.
   '1906-03-04': {
@@ -46,13 +46,13 @@ const sequences = {
   },
   // Give the palace, vaulted stable and crowd of dolls separate reveals.
   '1905-12-17': {
-    pairs: [2,4,7,12], joined: [14],
-    links: {6:'drift',7:'return',9:'reveal',10:'return',11:'drift',12:'return',14:'fall'},
+    pairs: [2,4,7,12,14],
+    links: {6:'drift',7:'return',9:'reveal',10:'return',11:'drift',12:'return',14:'fall',15:'wake'},
   },
   // Follow the reins across each roof. Cut on the word split between 7 and 8.
   '1905-12-24': {
-    pairs: [2,4], joined: [13],
-    links: {4:'flight',6:'return',7:'drift',8:'match',9:'flight',10:'match',11:'flight',12:'match',13:'fall'},
+    pairs: [2,4,13],
+    links: {4:'flight',6:'return',7:'drift',8:'match',9:'flight',10:'match',11:'flight',12:'match',13:'fall',14:'wake'},
   },
 }
 
@@ -82,8 +82,8 @@ function bounds(stops) {
 // borders, including the stepped and circular insets, without moving a word.
 const insets = {
   '1905-12-03': {
-    6: [0,33.8,50,57.3,'M0 33.8H50V36C31 36 15.9 45 15.9 55.6V57.3H0Z'],
-    7: [49.8,33.6,100,57.3,'M49.8 33.6H100V57.3H83.3V55.6C83.3 44.7 68.3 36 49.8 36Z'],
+    6: [0,33.8,31.5,57.3,'M0 33.8H50V36C31 36 15.9 45 15.9 55.6V57.3H0Z'],
+    7: [65,33.6,100,57.3,'M49.8 33.6H100V57.3H83.3V55.6C83.3 44.7 68.3 36 49.8 36Z'],
     8: [0,57.2,50.35,82.2,'M0 57.2H16Q17 67 32.7 72.9L31.9 74.4Q41 77.5 50.35 77.5V82.2H0Z'],
     9: [15.4,35.7,83.7,78,'M32.6 72.85C22.4 69.4 15.8 63.1 15.8 55.6C15.8 44.9 31 36 49.7 36C68.4 36 83.4 44.7 83.4 55.6C83.4 62.8 77 68.8 67.6 72.3L68.6 74.1Q50 81.1 31.8 74.5Z'],
     10:[50.35,57.2,100,82.2,'M83.2 57.2H100V82.2H50.35V77.5Q59 77.5 68.6 74.1L67.6 72.3Q82 67 83.2 57.2Z'],
@@ -109,6 +109,7 @@ function aperture(date, first, last) {
 const matches = {
   '1905-10-15': {6:[.55,.45,.36,.43], 8:[.44,.65,.47,.42]}, // Somnus
   '1905-11-05': {5:[.53,.46,.54,.44]},                       // Nemo on the bed
+  '1905-12-03': {8:[.71,.32,.29,.46]},                       // the broken headboard
   '1906-07-22': {4:[.15,.5,.16,.5]},                         // the dragon's eye
   '1905-12-24': {8:[.50,.53,.52,.53], 10:[.22,.43,.3,.36], 12:[.32,.4,.26,.4]},
 }
@@ -164,16 +165,16 @@ function compose(page, anchor, opening = false) {
   let enlarged = false, animate, route, closeUp
   print.classList.remove('zoomed')
   picture.style.width = w + 'px'
-  const shades = picture.querySelectorAll('.focus path')
+  const [before,after,bridge] = picture.querySelectorAll('.focus path')
 
   function frame([l,t,r,b,path]) {
     const pw = w*(r-l)/100, ph = h*(b-t)/100
     const scale = Math.min(width/pw, height/ph)
     const fw = pw*scale
-    const fh = narrow ? Math.min(height, h*scale, ph*scale+height*.46) : ph*scale
+    const fh = narrow ? Math.min(height, h*scale, ph*scale+height*.24) : ph*scale
     const cx = clamp(w*(l+r)/200, fw/scale/2, w-fw/scale/2)
     const cy = clamp(h*(t+b)/200, fh/scale/2, h-fh/scale/2)
-    return {cx,cy,width:fw,height:fh,scale,path:'M0 0H100V100H0Z'+path}
+    return {cx,cy,width:fw,height:fh,scale,box:[l,t,r,b],path:'M0 0H100V100H0Z'+path}
   }
   const frames = ranges.map(([first,last]) => frame(aperture(date, first, last)))
 
@@ -186,15 +187,16 @@ function compose(page, anchor, opening = false) {
     paper.style.width = (scrollable ? w*scale : fw)+'px'
     paper.style.height = (scrollable ? h*scale : fh)+'px'
     picture.style.transform = `translate(${scrollable ? 0 : -x}px,${scrollable ? 0 : -y}px) scale(${scale})`
-    shades[0].style.opacity = Math.max(0,1-2*blend)
-    shades[1].style.opacity = Math.max(0,2*blend-1)
+    before.style.opacity = Math.max(0,1-2*blend)
+    after.style.opacity = Math.max(0,2*blend-1)
+    bridge.style.opacity = route ? 1-Math.abs(2*blend-1) : 0
     if (scrollable) print.scrollTo(x,y)
   }
   function settle() {
     animate = null
     route = null
     if (!page.inert) film?.focus(...ranges[step])
-    shades[0].setAttribute('d',frames[step].path)
+    before.setAttribute('d',frames[step].path)
     if (!enlarged) paint(frames[step])
     if (closeUp) {
       print.classList.add('zoomed')
@@ -216,7 +218,7 @@ function compose(page, anchor, opening = false) {
   // masthead as the sheet turns, then ease down to the opening exchange.
   const title = opening && date === '1908-07-26' && !step && frame(aperture(date,1,5))
   if (title) {
-    shades[0].setAttribute('d',title.path)
+    before.setAttribute('d',title.path)
     paint(title)
   }
   const marks = find('#marks'), back = find('#back'), ahead = find('#ahead')
@@ -241,8 +243,11 @@ function compose(page, anchor, opening = false) {
     const next = ranges[to][0]
     const kind = to-from === 1 ? sequences[date].links[next] || 'pan' : 'return'
     route = {from,to,kind,points:matches[date]?.[next],time:step === from ? 0 : 1}
-    shades[0].setAttribute('d',frames[from].path)
-    shades[1].setAttribute('d',frames[to].path)
+    before.setAttribute('d',frames[from].path)
+    after.setAttribute('d',frames[to].path)
+    // Light the shared stretch of paper, keeping unrelated rows in shade.
+    const [l,t,r,b] = bounds([frames[from].box,frames[to].box])
+    bridge.setAttribute('d',`M0 0H100V100H0ZM${l} ${t}H${r}V${b}H${l}Z`)
   }
 
   function seek(time) {
@@ -290,10 +295,10 @@ function compose(page, anchor, opening = false) {
     update()
     if (title) {
       if (!moving) {
-        shades[0].setAttribute('d',`M0 0H100V100H0ZM0 0H100V4H${panels[date][ranges[0][1]-1][2]}V20H0Z`)
+        before.setAttribute('d',`M0 0H100V100H0ZM0 0H100V4H${panels[date][ranges[0][1]-1][2]}V20H0Z`)
         return
       }
-      shades[1].setAttribute('d',frames[0].path)
+      after.setAttribute('d',frames[0].path)
       tween(850, t => paint(travel(title,frames[0],'pan',t,null,width)),1200)
     }
   }
@@ -309,7 +314,7 @@ function compose(page, anchor, opening = false) {
     enlarged = !enlarged
     const f = frames[step]
     if (enlarged) {
-      const [l,t,r,b] = aperture(date,...ranges[step])
+      const [l,t,r,b] = f.box
       closeUp = { width, height, scale:Math.max(f.scale*1.65, Math.min(1650,width*3.4)/w),
         cx:point ? (point.clientX-image.x)/scale : w*(l+r)/200,
         cy:point ? (point.clientY-image.y)/scale : h*(t+b)/200 }
@@ -318,7 +323,7 @@ function compose(page, anchor, opening = false) {
       print.scrollTo(0,0)
     }
     const to = closeUp || f
-    shades[1].setAttribute('d','')
+    after.setAttribute('d','')
     const glide = t => {
       const camera = travel(from,to,'pan',t,null,width)
       if (!enlarged) camera.blend = 1-camera.blend

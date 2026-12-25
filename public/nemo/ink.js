@@ -212,6 +212,12 @@ function inkTheater(canvas, surface, schedule) {
       for(int i=0; i<3; i++) {
         vec4 m = pose[i];
         vec2 local = pixel - center[i];
+        // Both eyes are on one tracing. Close each lid on its own pupil.
+        if (sunday == 19051203 && stopIndex == 8 && i == 2) {
+          float y = pixel.y - (pixel.x < 800. ? 1152. : 1169.);
+          float lid = max(0., 1.-abs(y)/32.);
+          local.y = y*lid*lid;
+        }
         vec2 offset = m.xy + vec2(local.y, -local.x)*m.z;
         offset.y += local.y*m.w;
         if (sunday == 19051015) offset = gallop(stopIndex,i,pixel,offset,time);
