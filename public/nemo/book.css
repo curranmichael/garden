@@ -371,13 +371,14 @@ footer button, #view { font-style: italic; padding: .4em 0; text-decoration: und
 .tools { min-height: calc(var(--round) + 24px); padding: 0 4%; font-size: clamp(16px, 2.2vmin, 23px) }
 #readerTitle { margin-right: auto; text-align: left; font-style: italic }
 #status { display: none; margin: auto; padding: 1em }
-#hint { position: absolute; bottom: 14%; left: 0; width: 100%; font-style: italic; color: var(--cream); pointer-events: none }
+#hint { position: absolute; translate: 0 50%; width: 100%; font-style: italic; pointer-events: none }
 .loading #hint { display: none }
 .loading #status { display: block }
 .loading :is(#panel, #zoomIn, #zoomOut, .tools:last-child) { visibility: hidden }
 .loading #panel { display: none }
 #view.action { font-style: normal; font-size: 1em; text-decoration: none; padding: .52em 1.4em .6em }
 #viewport {
+  position: relative;
   display: flex;
   flex: auto;
   min-height: 0;
@@ -386,13 +387,14 @@ footer button, #view { font-style: italic; padding: .4em 0; text-decoration: und
   overscroll-behavior: contain;
   touch-action: pinch-zoom;
 }
+#viewport.tall { touch-action: pan-y pinch-zoom; cursor: grab }
 #viewport.zoomed { touch-action: auto; cursor: grab }
-.zoomed:active { cursor: grabbing }
-#panel { overflow: hidden; position: relative; margin: auto; flex: none; box-shadow: 0 4px 24px #0009 }
+#viewport:is(.zoomed,.tall):active { cursor: grabbing }
+#panel { overflow: hidden; position: relative; margin: auto; flex: none; transform-origin: top left }
 #ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #highlights { color: var(--gold); padding: 8px 0 }
 body:has(#reader[open]) .player img { animation-play-state: paused }
-#viewport:not(.zoomed) #panel { cursor: pointer }
+#viewport:not(.zoomed,.tall) #panel { cursor: pointer }
 #print { position: relative; width: 100%; height: auto; max-width: none }
 .christmas { --top: #0b2335; --horizon: #1f695f; --light: #ffc567 }
 .christmas .player { top: 53% }
@@ -534,4 +536,9 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
 @media(max-width:389px) {
   #reader .tools { font-size: 14px }
   #reader .tools #view { padding-inline: .64em }
+}
+@media(max-width:355px) {
+  #reader #forward:has(span) { width: 36px; padding: 0; justify-content: center }
+  #forward:has(span) span { display: none }
+  #forward:has(span) svg { display: block; width: 20px }
 }

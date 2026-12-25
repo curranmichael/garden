@@ -38,7 +38,7 @@ const dreams = [
   },
   {
     art: 'guard', date: '1906-03-04', title: 'The Gates of Slumberland', back: 'palace',
-    words: 'BE GOOD AND TRUE! BE BRAVE! AND BY ALL MEANS DON’T WAKE UP!! YOU MAY PASS.',
+    words: 'BE GOOD AND TRUE! BE BRAVE! AND BY ALL MEANS DON’T WAKE UP!!! YOU MAY PASS.',
     alt: 'Palace guards ride racing zebras, their standards streaming behind them.',
   },
   {
@@ -265,21 +265,22 @@ const forward = find('#forward')
 // Each opening keeps adjacent panels together in McCay's original layout.
 // The second crop, where present, is for tall, narrow phone screens.
 const sequences = {
-  somnus: [[0,50.2,100,83.3],[0,50.2,50.3,83.3]],
+  somnus: [[0,50.2,100,83.3]],
   mushrooms: [[0,34.9,100,100],[50.5,34.9,100,100]],
-  sea: [[0,38,100,79.2],[0,38,33.2,79.2]],
-  luna: [[0,33.6,100,82.2],[15.6,35.7,83.6,77.6]],
+  sea: [[0,38,100,79.2],[0,38,66.2,79.2]],
+  luna: [[0,33.6,100,82.2]],
   guard: [[0,50,100,99.8],[0,16,100,99.8]],
   dragon: [[0,39.5,100,99.6],[0,17.8,100,99.6]],
   garden: [[0,20.1,100,99.7],[0,20.1,33.8,99.7]],
   walking: [[0,49.8,99.7,99.7],[20.2,49.8,59.7,99.7]],
-  icicle: [[0,31.9,99.6,84.6],[49.5,31.9,99.6,84.6]],
+  icicle: [[0,31.9,99.6,84.6]],
   sleigh: [[0,48.7,99.5,83.5],[0,15.8,99.5,99.9]],
 }
 let stop = 0, mode = 'scene', zoom = 1
 let shownHint = false
-function framePanel() {
+function framePanel(entering = false) {
   if (!reader.open || reader.classList.contains('loading')) return
+  panel.getAnimations().forEach(animation => animation.cancel())
   const {art, date} = dreams[current]
   const rects = panels[date]
   const [wide, tall = wide] = sequences[art]
@@ -290,32 +291,45 @@ function framePanel() {
   const h = (bottom - y) * printImage.naturalHeight / 100
   const pad = innerWidth < 700 ? 8 : 22
   const fit = Math.min((viewport.clientWidth-pad) / w, (viewport.clientHeight-pad) / h)
+  // In portrait the bed's long legs can shrink a balloon to a few pixels.
+  // Start at the top and let the reader follow the legs down the page.
+  if (entering && detail && innerWidth < 600 && innerWidth < innerHeight && w/h < .55) {
+    zoom = Math.min(2, (viewport.clientWidth-pad) / w / fit)
+  }
   const scale = zoom * Math.min(fit, 1.65)
-  find('#hint').hidden = shownHint || detail || zoom > 1 || viewport.clientHeight - h*scale < 130
+  const gap = (viewport.clientHeight - h*scale) / 2
+  const hint = find('#hint')
+  const widePanel = detail && innerWidth < 600 && w/h > 2
+  hint.hidden = (detail ? !widePanel : shownHint) || zoom > 1 || gap < 49
+  hint.textContent = detail ? 'Turn your phone for bigger letters' : 'Tap a panel to step inside'
+  hint.style.bottom = gap / 2 + 'px'
   panel.style.width = w * scale + 'px'
   panel.style.height = h * scale + 'px'
   printImage.style.width = printImage.naturalWidth * scale + 'px'
   printImage.style.left = -x * printImage.naturalWidth * scale / 100 + 'px'
   printImage.style.top = -y * printImage.naturalHeight * scale / 100 + 'px'
-  life.hidden = !film || !cutouts[date] || printImage.src.startsWith('file:')
-  life.disabled = detail && !cutouts[date]?.[stop+1]
+  life.hidden = !film || printImage.src.startsWith('file:')
   life.setAttribute('aria-pressed', animated)
   life.title = life.ariaLabel = animated ? 'Show still artwork' : 'Animate artwork'
   if (animated && !life.hidden) {
     film.show(detail ? stop : -1, [x*printImage.naturalWidth/100, y*printImage.naturalHeight/100, w, h], scale)
   } else film?.hide()
   find('#count').hidden = !detail
-  find('#count').textContent = `Panel ${stop+1} of ${rects.length}`
+  const titlePanel = art === 'walking' || art === 'garden' ? 0 : 1
+  find('#count').textContent = stop < titlePanel ? 'Opening' : `Panel ${stop+1-titlePanel} of ${rects.length-titlePanel}`
   view.textContent = detail ? 'Full page' : stop ? 'Resume reading' : 'Read from start'
   view.classList.toggle('action', !detail)
   highlights.textContent = mode === 'full' ? '✦ Scene' : 'Full page'
   highlights.hidden = detail
-  viewport.classList.toggle('zoomed', zoom > 1)
+  viewport.classList.toggle('zoomed', w*scale > viewport.clientWidth)
+  viewport.classList.toggle('tall', h*scale > viewport.clientHeight)
+  if (entering) viewport.scrollTo(0,0)
   back.disabled = detail ? stop === 0 : current === 1
   back.ariaLabel = detail ? 'Previous panel' : 'Previous comic'
-  const destination = current === dreams.length-2 ? 'The end' : 'Next comic'
-  forward.ariaLabel = detail ? (stop === rects.length-1 ? 'Finish comic' : 'Next panel') : destination
-  forward.innerHTML = (detail ? '' : `<span>${destination}</span>`) + icon(detail && stop === rects.length-1 ? 'close' : 'arrow')
+  const nextPanel = detail && stop < rects.length - 1
+  const destination = current === dreams.length-2 ? 'The end' : detail ? 'Next dream' : 'Next comic'
+  forward.ariaLabel = nextPanel ? 'Next panel' : destination
+  forward.innerHTML = (nextPanel ? '' : `<span>${destination}</span>`) + icon('arrow')
   find('#zoomOut').disabled = zoom <= 1
   find('#zoomIn').disabled = zoom >= 4
 }
@@ -352,7 +366,7 @@ printImage.onload = () => {
   framePanel()
 }
 printImage.onerror = () => { find('#status').textContent = 'Couldn’t load this comic. Close it and try again.' }
-new ResizeObserver(framePanel).observe(viewport)
+new ResizeObserver(() => framePanel()).observe(viewport)
 function movePanel(step) {
   if (reader.classList.contains('loading')) return
   if (mode !== 'panel') {
@@ -365,17 +379,27 @@ function movePanel(step) {
     return go(current + step).then(() => { if (reader.open) openReader() })
   }
   if (stop + step < 0) return
-  if (stop + step >= panels[dreams[current].date].length) return reader.close()
+  if (stop + step >= panels[dreams[current].date].length) {
+    reader.close()
+    return go(current+1)
+  }
   stop += step
   zoom = 1
-  framePanel()
+  framePanel(true)
 }
-function changeView(next) {
+function changeView(next, origin) {
   mode = next
   if (mode === 'panel') shownHint = true
   zoom = 1
-  framePanel()
-  if (animated) panel.animate([{opacity:.5, scale:.97}, {opacity:1, scale:1}], {duration:320, easing:'ease-out'})
+  framePanel(true)
+  if (!animated) return
+  const target = panel.getBoundingClientRect()
+  const from = origin
+    ? `translate(${origin.left-target.left}px,${origin.top-target.top}px) scale(${origin.width/target.width})`
+    : 'scale(.97)'
+  panel.animate([{opacity: .55, transform: from}, {opacity: 1, transform: 'none'}], {
+    duration: 380, easing: 'cubic-bezier(.2,.74,.25,1)',
+  })
 }
 view.onclick = () => changeView(mode === 'panel' ? 'full' : 'panel')
 life.onclick = () => { animated = !animated; framePanel() }
@@ -399,7 +423,7 @@ function swipe(surface, onSwipe) {
     if (!e.isPrimary || e.button !== 0) return
     surface.setPointerCapture(e.pointerId)
     touch = {x:e.clientX, y:e.clientY, corner:turn.contains(e.target)}
-    if (surface === viewport && zoom > 1) {
+    if (surface === viewport && (viewport.classList.contains('zoomed') || (zoom > 1 && e.pointerType === 'mouse'))) {
       touch.scroll = [viewport.scrollLeft, viewport.scrollTop]
     }
   })
@@ -426,6 +450,7 @@ function swipe(surface, onSwipe) {
     const dx = e.clientX - touch.x, dy = e.clientY - touch.y
     if (touch.scroll && Math.hypot(dx,dy) > 6) return
     if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1)
+    else if (Math.hypot(dx,dy) > 10) return
     else if (touch.corner) turn.click()
     else if (surface === viewport) openPanelAt(e)
     else stars.sparkle(e.clientX,e.clientY)
@@ -434,7 +459,7 @@ function swipe(surface, onSwipe) {
 }
 function openPanelAt(e) {
   if (mode === 'panel') {
-    if (zoom === 1) movePanel(e.clientX < innerWidth * .3 ? -1 : 1)
+    if (!viewport.classList.contains('zoomed')) movePanel(e.clientX < innerWidth * .3 ? -1 : 1)
     return
   }
   if (reader.classList.contains('loading')) return
@@ -447,14 +472,21 @@ function openPanelAt(e) {
   const {date, art} = dreams[current]
   const inMoon = art === 'luna' && Math.hypot((x-50)/34, (y-56)/20) <= 1
   const index = inMoon ? 8 : panels[date].findIndex(([l,t,r,b]) => x >= l && x <= r && y >= t && y <= b)
-  if (index >= 0) { stop = index; view.click() }
+  if (index < 0) return
+  stop = index
+  const [l,t,r] = panels[date][stop]
+  changeView('panel', {
+    left: box.left + l * box.width / 100,
+    top: box.top + t * box.height / 100,
+    width: (r-l) * box.width / 100,
+  })
 }
 swipe(find('#stage'), step => go(step === 1 ? (current + 1) % dreams.length : current - 1))
 swipe(viewport, movePanel)
 window.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || contents.open || turning) return
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-    if (reader.open && zoom > 1) return
+    if (reader.open && viewport.classList.contains('zoomed')) return
     e.preventDefault()
     if (reader.open) movePanel(e.key === 'ArrowRight' ? 1 : -1)
     else (e.key === 'ArrowRight' ? turn : prev).click()

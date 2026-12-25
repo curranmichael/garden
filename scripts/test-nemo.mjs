@@ -19,12 +19,13 @@ try {
     await page.tap('.read')
     await page.locator('#print').evaluate(image => image.decode())
     await page.waitForSelector('#reader:not(.loading)')
-    if (await page.locator('#life').isVisible()) {
+    const canAnimate = await page.locator('#life').isVisible()
+    if (url.startsWith('http')) assert.ok(canAnimate)
+    if (canAnimate) {
       assert.ok(await page.isHidden('#ink'), 'honors reduced motion')
       await page.tap('#life')
       await page.waitForSelector('#ink')
       assert.equal(await page.locator('#ink').evaluate(c => c.getContext('webgl2').getError()), 0)
-      await page.tap('#life')
     }
     await page.tap('#highlights')
     await page.tap('#view')
@@ -32,13 +33,18 @@ try {
     await page.tap('#zoomOut')
     for (let n = 1; await page.locator('#reader').isVisible(); n++) {
       const count = await page.innerText('#count')
-      assert.ok(count.startsWith('Panel ' + n + ' of '), count)
+      const printed = i === 7 || i === 8 ? n : n-1
+      assert.ok(printed ? count.startsWith('Panel ' + printed + ' of ') : count === 'Opening', count)
+      if (canAnimate) assert.ok(await page.isVisible('#ink'), title + ' · ' + count)
       const box = await page.locator('#panel').boundingBox()
       assert.ok(box.width > 50 && box.height > 50 && box.x >= -1 && box.y >= 0, title)
+      if (i === 8 && n === 13) {
+        assert.ok(box.width > 300 && box.height > 667)
+        await page.locator('#viewport').evaluate(node => node.scrollBy(0, 330))
+      }
       stops++
       await page.keyboard.press('ArrowRight')
     }
-    await page.tap('#turn')
   }
   assert.equal(stops, 120)
   await page.tap('.christmas .action')
@@ -58,6 +64,9 @@ try {
   await page.waitForSelector('.somnus')
   await page.click('.read')
   await page.waitForSelector('#reader:not(.loading)')
+  await page.locator('#panel').click({ position: { x: 150, y: 70 } })
+  assert.equal(await page.innerText('#count'), 'Panel 5 of 12')
+  await page.click('#view')
   await page.click('#forward')
   await page.getByText('The Mushroom Forest', {exact:true}).filter({visible:true}).last().waitFor()
   await page.keyboard.press('Escape')

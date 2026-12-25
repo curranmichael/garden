@@ -100,7 +100,7 @@ function inkTheater(canvas, surface) {
     document.querySelector('.symbols').append(outline)
     for (const [key, paths] of Object.entries(rows)) {
       const [l,t,r,b] = panels[date][key-1]
-      const rect = [w*l/100, h*t/100, w*r/100, h*b/100]
+      let left = w, top = h, right = 0, bottom = 0
       const pivots = new Float32Array(6)
       const roles = []
       paths.forEach(([role,d], i) => {
@@ -110,9 +110,19 @@ function inkTheater(canvas, surface) {
         ctx.fill(path, 'evenodd')
         outline.setAttribute('d', d)
         const box = outline.getBBox()
+        left = Math.min(left, box.x)
+        top = Math.min(top, box.y)
+        right = Math.max(right, box.x + box.width)
+        bottom = Math.max(bottom, box.y + box.height)
         pivots.set([box.x + box.width/2, box.y + box.height/2], i*2)
         roles.push(role)
       })
+      // The moon's circular inset shares space with four other panels. Keep
+      // only enough margin for each cast to move inside its own frame.
+      const rect = [
+        Math.max(w*l/100, left-24), Math.max(h*t/100, top-24),
+        Math.min(w*r/100, right+24), Math.min(h*b/100, bottom+24),
+      ]
       scenes.push({ stop: Number(key)-1, rect, pivots, roles, moves: new Float32Array(12) })
     }
     outline.remove()
@@ -150,7 +160,12 @@ function inkTheater(canvas, surface) {
   }
   function show(index, rect, scale) {
     hide()
-    visible = index < 0 ? scenes : scenes.filter(shot => shot.stop === index)
+    const [l,t,w,h] = rect
+    visible = scenes.filter(shot => {
+      if (index >= 0) return shot.stop === index
+      const [x,y,r,b] = shot.rect
+      return r > l && b > t && x < l+w && y < t+h
+    })
     if (!visible.length || gl.isContextLost()) return
     const pixelRatio = Math.min(1.5, scale * devicePixelRatio)
     canvas.width = Math.round(rect[2] * pixelRatio)
@@ -184,6 +199,9 @@ function perform(role, t) {
     case 'dive': return [-4*c, -5*s, .045*c, 0, .65]
     case 'sway': return [3*s, 1.5*c, .023*c, 0, .4]
     case 'lean': return [2*s, 0, .013*s, 0, .25]
+    case 'nod': return [0, 1.4*c, .018*s, 0, .18]
+    case 'sleep': return [0, .8*s, 0, .025*c, .09]
+    case 'tap': return [s, -2*Math.max(0, c), .024*c, 0, .28]
     case 'bow': return [-1.5*c, 2*c, .019*c, 0, .32]
     case 'brass': return [s, 1.5*c, .014*c, 0, .18]
     case 'feather': return [2*s, 0, .052*c, 0, .22]
