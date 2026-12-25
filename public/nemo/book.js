@@ -1,6 +1,5 @@
 const find = (selector) => document.querySelector(selector)
 const pages = find('#pages')
-const sky = find('#sky')
 const about = find('#about')
 const stage = find('#stage')
 const zoom = find('#zoom')
@@ -13,169 +12,25 @@ const full = find('#full')
 const asset = name => window.bookFiles?.[name] || 'nemo/' + name
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`
 
-// Excerpts follow the printed balloons, with words rejoined across line breaks.
 const dreams = [
-  { art: 'bed', title: 'Little Nemo in Slumberland', back: 'palace', moon: true },
-  {
-    art: 'somnus', date: '1905-10-15', title: 'The Star Race',
-    words: 'slumberland is the most wonderful place in the sky. you mustn’t miss a single thing. see it all!',
-    alt: 'Nemo races across the stars on the back of the pony Somnus.',
-  },
-  {
-    art: 'mushrooms', date: '1905-10-22', title: 'The Mushroom Forest', back: 'grove',
-    words: 'just take this path and follow it until you come to the palace. don’t touch any of the mushrooms for they are so very tender',
-    alt: 'Nemo reaches for the stalk of an enormous red mushroom.',
-  },
-  {
-    art: 'sea', date: '1905-11-05', title: 'A Bed at Sea', back: 'tide',
-    words: 'just be calm sonny, i’ll watch over you just step off now',
-    alt: 'A long green head rises from the waves beside Nemo’s floating bed.',
-  },
-  {
-    art: 'luna', date: '1905-12-03', title: 'The Man in the Moon',
-    words: 'your majesty. may i try to bring nemo here? i have a very brilliant idea.',
-    alt: 'Nemo walks along his bed frame toward a doorway in the laughing moon.',
-  },
-  {
-    art: 'guard', date: '1906-03-04', title: 'The Gates of Slumberland', back: 'palace',
-    words: 'be good and true! be brave! and by all means don’t wake up!!! you may pass.',
-    alt: 'Palace guards ride racing zebras, their standards streaming behind them.',
-  },
-  {
-    art: 'dragon', date: '1906-07-22', title: 'The Dragon Carriage', back: 'palace',
-    words: 'he’s telling him to open his mouth nemo. look!',
-    alt: 'Inside the green dragon’s open mouth sits a plush blue carriage seat.',
-  },
-  {
-    art: 'garden', date: '1906-08-12', title: 'The Umbrella Tree', back: 'grove',
-    words: 'they are going to the umbrella tree over yonder',
-    alt: 'Nemo and the Princess climb a vine among giant butterflies.',
-  },
-  {
-    art: 'walking', date: '1908-07-26', title: 'The Walking Bed', back: 'roofs', moon: true,
-    words: 'a bed likes to get out once in a while!',
-    alt: 'Nemo and Flip cling to a bed striding over the city on long wooden legs.',
-  },
-  {
-    art: 'icicle', date: '1905-12-17', title: 'The Palace of Gold', back: 'palace',
-    words: 'that’s where old santa claus lives yes sir!',
-    alt: 'Icicle and Nemo stand in the snow looking out at Santa’s golden city.',
-  },
-  {
-    art: 'sleigh', date: '1905-12-24', title: 'Santa’s Sleigh', back: 'roofs', moon: true,
-    words: 'be careful! just speak gently to them and they’ll stand.',
-    alt: 'Nemo takes the reins as Santa’s reindeer soar over the snowy rooftops.',
-  },
-  { art: 'christmas', title: 'Merry Christmas!', alt: 'Nemo sleeps beside a Christmas tree and a little toy pony.' },
+  { title: 'Little Nemo in Slumberland' },
+  { title: 'The Star Race', date: '1905-10-15' },
+  { title: 'The Mushroom Forest', date: '1905-10-22' },
+  { title: 'A Bed at Sea', date: '1905-11-05' },
+  { title: 'The Man in the Moon', date: '1905-12-03' },
+  { title: 'The Gates of Slumberland', date: '1906-03-04' },
+  { title: 'The Dragon Carriage', date: '1906-07-22' },
+  { title: 'The Umbrella Tree', date: '1906-08-12' },
+  { title: 'The Walking Bed', date: '1908-07-26' },
+  { title: 'The Palace of Gold', date: '1905-12-17' },
+  { title: 'Santa’s Sleigh', date: '1905-12-24' },
+  { title: 'Merry Christmas!' },
 ]
 const numerals = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
 const dateLabel = date => new Date(date + 'T12:00:00').toLocaleDateString('en-US', { dateStyle: 'long' })
-let current = 0
+let current = -1
 let turning = false
 let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches
-
-function illustration(layer, file, alt = '') {
-  return `<div class="layer ${layer}"><img src="${asset(file + '.webp')}" alt="${alt}"></div>`
-}
-
-function lettering(i) {
-  const {title, words, date} = dreams[i]
-  if (!i) return `<div class="copy">
-      <h1><img src="${asset('title.webp')}" alt="${title}"></h1>
-      <p class="byline"><i>by</i> Winsor McCay</p>
-    </div>
-    <div class="directory">
-      <p class="number">${icon('spark')} Contents ${icon('spark')}</p>
-      <nav aria-label="Table of contents"></nav>
-    </div>
-    <button class="action begin">Begin the story ${icon('arrow')}</button>`
-  if (!date) return `<div class="copy">
-    <p class="number">${icon('spark')} The End ${icon('spark')}</p>
-    <h2>${title}</h2>
-    <button class="action">Dream again ${icon('arrow')}</button>
-  </div>`
-  return `<div class="copy">
-    <blockquote>“${words}”</blockquote>
-    <p class="date">${icon('spark')} ${dateLabel(date)} ${icon('spark')}</p>
-  </div>
-  <div class="folio">
-    <div class="print">
-      <div class="picture">
-        <img class="scan" src="${asset('sundays/' + date + '.jpg')}" alt="${title} · ${dateLabel(date)}" draggable="false">
-      </div>
-    </div>
-  </div>`
-}
-
-function makePage(i) {
-  const {art, back, moon, alt, date} = dreams[i]
-  const page = document.createElement('article')
-  page.className = 'page ' + art + (date ? ' comic' : '')
-  const clouds = !['tide','grove','roofs'].includes(back)
-  page.innerHTML = `
-    <div class="scene">
-      ${moon ? illustration('moon', 'moon') : ''}
-      ${back ? illustration('far', back) : ''}
-      ${illustration('player', art, alt)}
-      ${clouds ? illustration('near', 'clouds') + illustration('bank', 'clouds') : ''}
-    </div>
-    ${lettering(i)}`
-  if (!i) {
-    const nav = page.querySelector('nav')
-    dreams.forEach((dream, index) => {
-      if (!dream.date) return
-      const button = document.createElement('button')
-      button.innerHTML = `<span>${numerals[index]}</span>${dream.title}`
-      button.onclick = () => go(index)
-      nav.append(button)
-    })
-  }
-  if (!date) {
-    page.querySelector('.action').onclick = () => go(i ? 0 : 1)
-    const wish = document.createElement('button')
-    wish.className = 'wish'
-    wish.ariaLabel = wish.title = 'Make a wish'
-    wish.onclick = () => makeWish(page, wish)
-    if (!i) page.querySelector('.moon').append(wish)
-    else {
-      const lights = document.createElement('div')
-      lights.className = 'lights'
-      // Flames measured on the illustrated tree, including the star at its tip.
-      const flames = [[568,36],[520,69],[617,86],[491,129],[563,143],[655,144],[467,194],[599,220],[672,223]]
-      flames.forEach(([x,y], n) => {
-        const glow = n ? document.createElement('i') : wish
-        glow.style.cssText = `left:${x/701*100}%;top:${y/561*100}%;animation-delay:${-.53*n}s`
-        lights.append(glow)
-      })
-      page.querySelector('.player').append(lights)
-    }
-  }
-  return page
-}
-
-// Somnus, from the very first Sunday, comes back for one last ride.
-function makeWish(page, button) {
-  if (!moving || turning || page.querySelector('.flight')) return
-  const box = button.getBoundingClientRect()
-  const x = box.left + box.width / 2, y = box.top + box.height / 2
-  const horizon = innerHeight * (innerWidth < innerHeight*.9 ? .49 : .14)
-  stars.sparkle(x,y)
-  const flight = document.createElement('div')
-  flight.className = 'flight'
-  flight.innerHTML = `<img alt="" src="${asset('somnus.webp')}">` + icon('spark').repeat(18)
-  page.append(flight)
-  const trail = Array.from(flight.children, (piece, i) => {
-    const path = Array.from({length: 31}, (_, j) => {
-      const t = j/30
-      const px = x - (x + innerWidth*.1)*t
-      const py = y + (horizon-y)*Math.sin(t*Math.PI/2) + (i ? Math.cos(i*7)*14 : 0)
-      const k = Math.min(1, t*5) * (1 - .5*t) * (i ? Math.abs(Math.sin(i*3+t*9)) : 1)
-      return { transform: `translate(${px}px,${py}px) translate(-50%,-50%) scale(${i ? k : -k},${k})` }
-    })
-    return piece.animate(path, {duration: 2650, delay: 39*i, fill: 'both'}).finished
-  })
-  Promise.all(trail).then(() => flight.remove())
-}
 
 // Reflect the departing sheet across x + y = width + height − fold.
 // CSS clips both faces on that same moving diagonal.
@@ -185,12 +40,12 @@ function flip(front, reverse, pull) {
   const paper = document.createElement('div')
   paper.className = 'fold'
   pages.append(wrapper)
-  // Reparenting a zoomed sheet resets its scroll position in Chrome.
-  const print = front.querySelector('.print.zoomed')
+  // Reparenting a sheet resets its scroll position in Chrome.
+  const print = front.querySelector('.print')
   const offset = print && [print.scrollLeft, print.scrollTop]
   wrapper.append(front, paper)
   if (print) print.scrollTo(...offset)
-  const distance = innerWidth + innerHeight
+  const distance = stage.clientWidth + stage.clientHeight
   const finish = reverse ? 0 : distance
   let from = reverse ? distance : 0
   let start
@@ -217,57 +72,105 @@ function flip(front, reverse, pull) {
   })
 }
 
-// The moving sheet already contains the complete scan. Keep the outgoing
-// ink alive until the turn finishes, then move the canvas onto the new print.
-async function go(i, pull) {
-  if (turning || i < 0 || i >= dreams.length || i === current) return
-  turning = true
-  const old = pages.firstElementChild
-  const next = makePage(i)
-  const reverse = i < current && !(current === dreams.length - 1 && !i)
-  await Promise.allSettled(Array.from(next.querySelectorAll('img'), img => img.decode()))
-  const scan = next.querySelector('.scan')
-  if (scan?.naturalWidth) {
-    next.style.setProperty('--aspect', scan.naturalWidth / scan.naturalHeight)
-  } else if (scan) {
-    next.querySelector('.folio').textContent = 'Couldn’t load this print. Try turning back to it.'
+const query = new URLSearchParams(location.search)
+const compare = window.compareLayouts || query.has('compare')
+const sample = find('#sample')
+const choices = [...document.querySelectorAll('[data-layout]')]
+let layout = compare && choices.some(b => b.dataset.layout === query.get('layout')) ? query.get('layout') : 'rows'
+let reader, page
+
+function menu() {
+  return `<p class="byline"><i>by</i> Winsor McCay</p>
+    <nav aria-label="Contents">${dreams.map(({title,date}, i) => date ?
+      `<button data-index="${i}"><small>${numerals[i]}</small>${title}<i></i><time datetime="${date}">${dateLabel(date)}</time></button>` : '').join('')}
+    </nav>`
+}
+
+async function makePage(i) {
+  const {title,date} = dreams[i]
+  const article = document.createElement('article')
+  article.className = 'page ' + (date ? 'comic' : i ? 'ending' : 'cover')
+  article.setAttribute('aria-label', title)
+  article.inert = true
+  const source = date || dreams[i ? 10 : 7].date
+  const scan = new Image()
+  scan.draggable = false
+  scan.alt = date ? `${title}, ${dateLabel(date)}, by Winsor McCay` : 'Little Nemo in Slumberland'
+  scan.src = asset('sundays/' + source + '.jpg')
+  await scan.decode()
+  if (date) {
+    article.dataset.date = date
+    article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"></div></div></div></div>'
+  } else {
+    const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
+    article.innerHTML = `<div class="bookplate">
+      <div class="masthead" style="--banner:${ratio}"><div class="picture"></div></div>
+      ${i ? '<h2>Merry Christmas!</h2>' : menu()}
+      <button class="begin">${i ? 'Dream again' : 'Begin'} ${icon('arrow')}</button>
+    </div>`
+    article.querySelector('.begin').onclick = () => go(i ? 0 : 1)
+    for (const button of article.querySelectorAll('nav button')) {
+      button.onclick = () => go(Number(button.dataset.index))
+    }
   }
-  const restoreFocus = old.contains(document.activeElement) || (!i && document.activeElement === prev)
-  old.inert = next.inert = true
-  turn.classList.add('turning')
-  pages.append(next)
-  if (moving) old.prepend(stars.snapshot())
-  next.prepend(sky)
-  if (moving) await flip(reverse ? next : old, reverse, pull)
-  film?.hide()
-  old.remove()
-  next.inert = false
+  scan.className = 'scan'
+  article.querySelector('.picture').append(scan)
+  return {article, source, scan}
+}
+
+async function go(i, pull, anchor = 1) {
+  if (turning || !dreams[i] || i === current) return
+  turning = true
+  const {article, source, scan} = await makePage(i)
+  pages.append(article)
+  const next = article.dataset.date && compose(article, layout, anchor)
+  if (page) {
+    page.inert = true
+    turn.classList.add('turning')
+    if (moving) await flip(i < current ? article : page, i < current, pull)
+    film?.hide()
+    page.remove()
+  }
   current = i
-  prev.hidden = !i
-  zoom.hidden = !scan?.naturalWidth
-  zoom.setAttribute('aria-pressed', 'false')
-  find('#contents').ariaLabel = find('#contents span').textContent = i ? 'Contents' : 'About'
+  page = article
+  reader = next
+  page.inert = false
   turn.classList.remove('turning')
-  turn.ariaLabel = i === dreams.length - 1 ? 'Back to cover' : 'Turn the page'
-  if (restoreFocus) (next.querySelector('.action') || turn).focus({preventScroll: true})
-  if (film && scan?.naturalWidth && !scan.src.startsWith('file:')) {
-    scan.after(ink)
-    film.mount(scan, dreams[i].date)
+  prev.hidden = !i
+  zoom.hidden = !reader
+  const label = i ? 'Contents' : 'About'
+  find('#contents span').textContent = find('#contents').ariaLabel = label
+  find('#edition').hidden = !reader
+  find('#steps').hidden = true
+  if (reader) {
+    find('#edition').textContent = dateLabel(source)
+    reader.mount()
+  }
+  sample.value = i
+  turning = false
+  scan.after(ink)
+  if (film && !scan.src.startsWith('file:')) {
+    film.mount(scan, source)
     if (moving) film.show()
   }
-  turning = false
-  preload()
 }
 
-function preload() {
-  const next = dreams[(current + 1) % dreams.length]
-  new Image().src = asset(next.art + '.webp')
-  if (next.date) new Image().src = asset('sundays/' + next.date + '.jpg')
+function reframe(mode) {
+  if (turning) return
+  layout = mode
+  choices.forEach(b => b.setAttribute('aria-pressed', b.dataset.layout === mode))
+  if (!reader) return
+  reader = compose(page, layout, reader.position())
+  reader.mount()
 }
-
-pages.append(makePage(0))
-pages.firstChild.prepend(sky)
-window.addEventListener('load', preload)
+if (compare) {
+  find('#studies').hidden = false
+  dreams.forEach(({title}, i) => sample.add(new Option(i ? title : 'Contents', i)))
+  sample.onchange = () => go(Number(sample.value))
+  for (const b of choices) b.onclick = () => reframe(b.dataset.layout)
+  reframe(layout)
+}
+window.addEventListener('resize', () => reframe(layout))
 turn.onclick = e => {
   if (!e.detail || !draggedCorner) go((current + 1) % dreams.length)
 }
@@ -284,34 +187,17 @@ full.hidden = !document.fullscreenEnabled
 full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
 document.onfullscreenchange = () => full.setAttribute('aria-pressed', String(!!document.fullscreenElement))
 
-const stars = starlight(sky, pages)
 function setMotion(enabled) {
   moving = enabled
-  motion.setAttribute('aria-pressed', moving)
-  motion.title = moving ? 'Pause motion' : 'Play motion'
-  document.body.classList.toggle('still', !moving)
-  stars.animate(moving)
-  if (ink.isConnected && ink.parentElement.matches('.picture')) {
-    if (moving) film.show()
-    else film.hide()
-  }
+  motion.setAttribute('aria-pressed', enabled)
+  motion.title = enabled ? 'Pause motion' : 'Play motion'
+  document.body.classList.toggle('still', !enabled)
+  if (enabled) film?.show()
+  else film?.hide()
 }
 setMotion(moving)
 motion.onclick = () => setMotion(!moving)
-
-// Magnify the paper under the fingertip without replacing the spread.
-function magnify(point) {
-  const print = find('.print')
-  if (turning || !print) return
-  const box = print.getBoundingClientRect()
-  const x = point ? point.clientX - box.left : box.width / 2
-  const y = point ? point.clientY - box.top : box.height / 2
-  const enlarged = print.classList.toggle('zoomed')
-  zoom.setAttribute('aria-pressed', enlarged)
-  print.scrollTo(x * (print.scrollWidth / box.width - 1), y * (print.scrollHeight / box.height - 1))
-}
-zoom.onclick = () => magnify()
-
+zoom.onclick = () => reader?.magnify()
 let touch, draggedCorner = false
 stage.addEventListener('pointerdown', e => {
   if (turning || !e.isPrimary || e.button !== 0) return
@@ -320,7 +206,7 @@ stage.addEventListener('pointerdown', e => {
   draggedCorner = false
   const print = e.target.closest('.print')
   touch = {x:e.clientX, y:e.clientY, corner, print, id:e.pointerId}
-  if (print?.classList.contains('zoomed')) {
+  if (print) {
     touch.scroll = [print.scrollLeft, print.scrollTop]
   }
   // Leave taps on the corner to the native button click, including touch.
@@ -350,19 +236,26 @@ stage.addEventListener('pointerup', e => {
   if (touch?.id !== e.pointerId || touch.corner) return
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y
   if (Math.hypot(dx,dy) <= 9) {
-    if (touch.print) magnify(e)
-    else stars.sparkle(e.clientX,e.clientY)
-  } else if (!touch.scroll && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
+    if (touch.print) reader?.magnify(e)
+  } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
     if (dx < 0) turn.click()
     else prev.click()
   }
 })
 window.addEventListener('keydown', e => {
-  if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning) return
-  if (e.key === 'Escape' && find('.print.zoomed')) magnify()
+  if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning || e.target === sample) return
+  if (e.key === 'Escape' && reader?.enlarged) reader.magnify()
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
     if (e.key === 'ArrowRight') turn.click()
     else prev.click()
   }
+  if (find('#steps').hidden || (e.key === ' ' && e.target.closest('button'))) return
+  if (['ArrowUp','ArrowDown',' '].includes(e.key)) {
+    e.preventDefault()
+    find(e.key === 'ArrowUp' || e.shiftKey ? '#back' : '#ahead').click()
+  }
 })
+const initial = Number(query.get('comic')) || (compare ? 8 : 0)
+const focusPanel = Number(query.get('panel')) || (compare && initial === 8 ? 13 : 1)
+go(dreams[initial] ? initial : 0, null, panels[dreams[initial]?.date]?.[focusPanel-1] ? focusPanel : 1)

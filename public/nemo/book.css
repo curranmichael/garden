@@ -6,10 +6,13 @@
 :root {
   --gold: #f1c477;
   --cream: #fff0c6;
-  --night: #0d1a35;
-  --edge: clamp(10px, 2.25vmin, 29px);
-  --inset: calc(2 * var(--edge) + 9px);
-  --round: clamp(40px, 5.2vmin, 60px);
+  --night: #0b182b;
+  --top: clamp(72px, 10vh, 100px);
+  --base: clamp(60px, 8.5vh, 90px);
+  --gutter: max(4.5vw, 54px);
+  --edge: clamp(8px, 1.65vmin, 22px);
+  --inset: calc(2.1 * var(--edge) + 4px);
+  --round: clamp(35px, 4.7vmin, 50px);
   color: var(--cream);
   font: 18px/1.4 Georgia, 'Times New Roman', serif;
   background: var(--night);
@@ -46,7 +49,7 @@ svg {
 }
 .symbols { position: absolute; width: 0; height: 0 }
 img { display: block; pointer-events: none }
-#stage, #pages, #sky, .page, .scene, .sheet, .fold, .page::after {
+#stage, #pages, .page, .sheet, .fold, .page::after {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -54,7 +57,6 @@ img { display: block; pointer-events: none }
 }
 #stage { position: fixed; pointer-events: auto; touch-action: pinch-zoom }
 #pages { isolation: isolate }
-#sky, .snapshot { width: 100%; height: 100%; position: absolute; inset: 0 }
 #frame {
   position: absolute;
   inset: var(--edge);
@@ -64,22 +66,22 @@ img { display: block; pointer-events: none }
   filter: drop-shadow(0 1px 1px #3b1909);
   pointer-events: none;
 }
-#frame svg { position: absolute; width: 14.5vmin; height: 14.5vmin; overflow: visible }
+#frame svg { position: absolute; width: 9vmin; height: 9vmin; overflow: visible }
 #frame svg:nth-child(even) { right: 0; scale: -1 1 }
 #frame svg:nth-child(n+3) { bottom: 0; scale: 1 -1 }
 #frame svg:last-child { scale: -1 }
 header {
   position: absolute;
-  top: max(var(--inset), env(safe-area-inset-top));
+  top: max(calc((var(--top) + var(--edge) - var(--round)) / 2), env(safe-area-inset-top));
   left: max(var(--inset), env(safe-area-inset-left));
   right: max(var(--inset), env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  gap: .75em;
+  gap: .55em;
   padding-inline: .6vmin;
   pointer-events: none;
 }
-header button, .copy button { pointer-events: auto }
+header button { pointer-events: auto }
 #contents {
   display: flex;
   align-items: center;
@@ -111,7 +113,7 @@ header button, .copy button { pointer-events: auto }
 #previous {
   position: absolute;
   left: var(--inset);
-  bottom: var(--inset);
+  bottom: calc(var(--edge) + 7px);
   border: 1px solid var(--gold);
   background: #0c1d3ddb;
   border-radius: 50%;
@@ -121,7 +123,7 @@ header button, .copy button { pointer-events: auto }
 #previous svg, #back svg { transform: rotate(180deg) }
 #previous:hover { transform: translateX(-4px) }
 #turn {
-  --size: clamp(88px, 15vmin, 175px);
+  --size: clamp(66px, 10.5vmin, 125px);
   position: absolute;
   bottom: -1px;
   right: -1px;
@@ -137,7 +139,7 @@ header button, .copy button { pointer-events: auto }
 #turn:focus-visible { outline-offset: -5px }
 @media (hover:hover) { #turn:hover { transform: scale(1.18) } }
 #turn:active { transform: scale(1.3) }
-#turn.turning, #stage:has(.sheet) :is(header, #previous) { opacity: 0; pointer-events: none }
+#turn.turning, #stage:has(.sheet) :is(header, #previous, #steps) { opacity: 0; pointer-events: none }
 #stage:has(.sheet) header button { pointer-events: none }
 .sheet { filter: drop-shadow(1vmin 1vmin 1.4vmin #07061999) }
 .fold {
@@ -153,427 +155,220 @@ header button, .copy button { pointer-events: auto }
   border: 4px double #94652988;
 }
 
-/* The horizon, the players and the foreground have separate depths. */
 .page {
-  --top: #0a1536;
-  --horizon: #245489;
-  --light: #7bbece;
-  background: radial-gradient(ellipse 95% 106% at 70% 104%, var(--light), var(--horizon) 46%, transparent 94%),
-    linear-gradient(150deg, var(--top) 20%, #142c55 90%);
+  background: radial-gradient(ellipse at 50% 30%, #203b54, #10223b 59%, #081526);
 }
-.page::after, dialog::before {
+.page::after {
   content: '';
-  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.24' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+  opacity: .14;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
   mix-blend-mode: soft-light;
-  pointer-events: none;
 }
-.scene { perspective: 1200px }
-.layer {
-  position: absolute;
-  transform: translate3d(calc(var(--x,0) * var(--z) * 1vmin), calc(var(--y,0) * var(--z) * 1vmin), 0);
-}
-.layer img { width: 100%; height: 100%; object-fit: contain }
-.moon {
-  --z: .7;
-  width: min(14vw, 21vh);
-  top: 12%;
-  right: 10%;
-  filter: drop-shadow(0 0 16px #ffdf7375) drop-shadow(0 0 40px #ffd78649);
-}
-.far { --z: 1.15; bottom: -2%; width: 90%; right: -3% }
-.far img, .near img, .bank img { object-fit: fill }
-.near, .bank { --z: 2.4; bottom: -5%; width: 70%; left: -4% }
-.bank { --z: 1.75; right: -5%; left: auto; width: 42%; bottom: -8%; scale: -1 1 }
-.player {
-  --z: 2;
-  left: 70%;
-  top: 49%;
-  translate: -50% -50%;
-  width: 49vw;
-  height: 72%;
-  transform: translate3d(calc(var(--x,0) * 2vmin),calc(var(--y,0) * 2vmin), 0)
-    rotateY(calc(var(--x,0) * 3deg)) rotateX(calc(var(--y,0) * -3deg));
-}
-.player img { filter: drop-shadow(0 1.1vmin 1vmin #10173d50) }
-.bed .player { height: 60% }
-.bed .player img, .somnus .player img, .sleigh .player img, .sea .player img, .luna .player img {
-  animation: float 7s ease-in-out infinite alternate;
-}
-@keyframes float {
-  from { transform: translateY(-1vmin) rotate(-3deg) }
-  to { transform: translateY(1.25vmin) rotate(.25deg) }
-}
-.copy {
-  position: absolute;
-  left: 24%;
-  top: 45%;
-  translate: -50% -50%;
-  text-align: center;
-  width: 37vw;
-  text-shadow: 0 2px 4px #09163697;
-}
-h1 img { width: min(100%, 54vh); margin: 0 auto }
-.byline {
-  display: flex;
-  white-space: nowrap;
-  justify-content: center;
-  align-items: center;
-  gap: .55em;
-  color: #ffe8ad;
-  font-size: min(2.6vmin, 36px);
-  letter-spacing: .06em;
-  font-variant: small-caps;
-}
-.byline i { font-variant: normal; font-size: .84em; margin-right: -.32em }
-.byline::before, .byline::after {
-  content: '';
-  width: 2.3em;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--gold));
-}
-.byline::after { rotate: 180deg }
-.action {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: .52em 1.4em .6em;
-  gap: .55em;
-  background: linear-gradient(#ba4833, #872111);
-  box-shadow: inset 0 0 0 2px #ffdd82, inset 0 0 0 4px #942f13, inset 0 0 0 5px #e39c50,
-    0 3px #5b230a, 0 5px 9px #0006;
-  border-radius: 2em;
-  font: clamp(17px, 2.75vmin, 38px)/1.25 Berkshire, Georgia, serif;
-  color: #fff2cb;
-  text-shadow: 0 1px 2px #5c1709;
-}
-.action svg { width: 1.1em; height: 1.1em }
-.action:hover { transform: translateY(-3px); filter: brightness(1.14) }
-.begin { position: absolute; bottom: 11%; left: 68%; translate: -50%; pointer-events: auto; white-space: nowrap }
-/* Painted scenery and foregrounds */
-#sky:not(.lit) {
-  background: radial-gradient(1px 1px at 31% 26%, #ffe5b1, transparent) 0 0 / 57px 99px,
-    radial-gradient(2px 2px at 79% 65%, #ffeecc, transparent) 0 0 / 143px 151px;
-}
-.still *, .still *::before, .still *::after { animation: none !important; transition: none }
-.somnus { --top: #1c1948; --horizon: #564290; --light: #eeaa8b }
-.somnus .bank { width: 92%; bottom: -12% }
-.sea { --horizon: #227f93; --light: #ffb372 }
-.sea .far { width: 108%; height: 63%; bottom: -24% }
-.mushrooms, .garden { --top: #0b242b; --horizon: #358986; --light: #f9be6b }
-:is(.mushrooms,.garden) .far { width: 108%; bottom: -6% }
-.luna { --horizon: #3d326a; --light: #eb8f78 }
-.luna .player { filter: drop-shadow(0 0 45px #ffa11e6b) }
-.luna .bank { width: 74% }
-.guard, .dragon { --top: #271437; --horizon: #884348; --light: #fec777 }
-.guard .far, .dragon .far { bottom: -13% }
-.walking .far, .sleigh .far { bottom: -32%; width: 108%; max-height: 84% }
-.walking .far { bottom: -16% }
-:is(.garden,.icicle) .player img { mask-image: linear-gradient(#000 84%, transparent 100%) }
-.walking .player img {
-  width: auto;
-  max-width: 100%;
-  margin: auto;
-  mask-image: radial-gradient(ellipse 65% 63% at 50% 36%, #000 79%, transparent 100%);
-}
-.icicle { --horizon: #43749e; --light: #cffeec }
-.icicle .far { width: 115%; height: 71%; right: -2% }
-.icicle .near, .icicle .bank { filter: saturate(.2) brightness(1.3); bottom: -9% }
-.sleigh { --horizon: #205678; --light: #9ff4d7 }
-
-.number {
-  display: flex;
-  justify-content: center;
-  gap: .75em;
-  align-items: center;
-  color: var(--gold);
-  font-size: clamp(15px, 2.1vmin, 30px);
-  text-transform: uppercase;
-  letter-spacing: .18em;
-}
-.number svg { width: .75em; height: .75em }
-h2 {
-  margin: .28em 0;
-  font: 400 min(5.35vw, 8.6vh)/1.04 Berkshire, Georgia, serif;
-  text-wrap: balance;
-}
-.copy h2 { color: #ffe39b; text-shadow: 0 3px #8c3920, 0 4px 8px #10091d80 }
-.page:not(.bed) .near { bottom: -12%; width: 58% }
-.christmas .copy::before {
-  content: '';
-  position: absolute;
-  inset: -40% -19%;
-  background: radial-gradient(ellipse, #06132dd9 12%, #04122b60 51%, transparent 70%);
-  z-index: -1;
-  pointer-events: none;
-}
-
-/* The bookplate and the original Sunday pages */
-dialog {
-  margin: auto;
-  padding: 55px min(6vw,72px) 28px;
-  color: var(--cream);
-  width: min(94vw, 880px);
-  max-width: none;
-  max-height: 92dvh;
-  border: 1px solid var(--gold);
-  background: radial-gradient(ellipse at top, #243d63, #0a1631);
-  outline: 3px double #efc16e;
-  outline-offset: -9px;
-  box-shadow: 0 10px 50px #0007;
-  text-align: center;
-}
-dialog::before { position: absolute; inset: 0 }
-dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
-dialog h2 { color: #ffe39a; font-size: clamp(32px, 6vmin, 60px) }
-dialog .close { position: absolute; top: 20px; right: 20px }
-.directory {
-  position: absolute;
-  left: 26%;
-  translate: -50% 0;
-  top: 56%;
-  width: min(42vw, 74vh);
-  text-shadow: 0 1px 4px #081226;
-}
-.directory::before {
-  content: '';
-  position: absolute;
-  inset: -22% -16% -40%;
-  z-index: -1;
-  background: radial-gradient(ellipse, #081a35 15%, #071934eb 51%, transparent 73%);
-}
-nav {
-  display: grid;
-  grid-template: repeat(5, 1fr) / repeat(2, 1fr);
-  grid-auto-flow: column;
-  column-gap: 3%;
-  margin-top: 1.1vh;
-  pointer-events: auto;
-}
-nav button {
-  border-bottom: 1px solid #efc16e47;
-  font-size: min(1.4vw, 2.4vh);
-  min-height: 5.8vh;
-  line-height: 1.12;
-  text-shadow: inherit;
-  text-align: left;
-  display: flex;
-  align-items: center;
-}
-nav button span { flex: 0 0 2.4em; text-align: center; color: var(--gold); font-size: .82em }
-nav button:hover { background: #f7d59620; color: var(--gold) }
-#about { max-width: 620px }
-#about p { margin: 1em auto; text-wrap: pretty }
-.greeting { font: 32px Berkshire, Georgia, serif; color: var(--gold) }
-.christmas { --top: #0b2335; --horizon: #1f695f; --light: #ffc567 }
-.christmas .player { top: 53%; container-type: size }
-.christmas .action { margin-top: 1.5em }
-.christmas .bank { width: 64%; bottom: -12% }
-.christmas .copy h2 { margin: .4em auto; max-width: 6em }
-.christmas .copy h2::first-letter { color: #ffd174 }
-.christmas :is(.near, .bank) { filter: saturate(.45) brightness(1.15) }
-.lights {
+#edition {
   position: absolute;
   left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  width: min(100cqw, 125cqh);
-  aspect-ratio: 701 / 561;
+  translate: -50%;
+  font-size: clamp(15px, 2.35vmin, 25px);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
 }
-.wish { pointer-events: auto; position: absolute; border-radius: 50% }
-.moon .wish { inset: 0 }
-.moon:has(.wish:hover) { filter: drop-shadow(0 0 25px #ffce6c) }
-.lights > * {
-  position: absolute;
-  translate: -50% -50%;
-  border-radius: 50%;
-  width: 8%;
-  aspect-ratio: 1;
-}
-.lights i, .lights .wish::before {
-  background: radial-gradient(#fffbd3, #ffa70973 26%, transparent 70%);
-  animation: candle 1.7s ease-in-out infinite alternate;
-}
-.lights .wish { width: 16%; min-width: 44px }
-.lights .wish::before { content: ''; position: absolute; inset: 0; animation-duration: 2.3s }
-.lights .wish:is(:hover,:focus-visible) { filter: brightness(1.6) }
-@keyframes candle {
-  from { opacity: .53; scale: .78 }
-  to { opacity: 1; scale: 1.2 }
-}
-.flight > * {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 3vmin;
-  height: auto;
-  color: #fff4ae;
-  filter: drop-shadow(0 0 6px #ffd771);
-}
-.flight img { width: 26vmin }
-.still .wish, .still .flight { display: none }
-@media (max-aspect-ratio:9/10) {
-  .christmas .copy h2 { font-size: 7vh }
-  .christmas .action { margin-top: .6em }
-}
-@media (max-aspect-ratio:9/10) and (max-height:700px) {
-  :root { --inset: 19px }
-  .page .copy h2 { font-size: 5vh }
-  .page .copy .number { font-size: 2vh }
-}
-@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 6/5) {
-  .bed .player { max-width: 48% }
-}
-@media (min-aspect-ratio: 2/1) {
-  .far { max-height: 69% }
-  .near { max-height: 42% }
-}
-
-/* Let the masthead, Nemo's hand and the moon breathe on wide covers. */
-.bed .player { left: 67.5%; width: 43%; top: 45% }
-.bed .copy { width: min(29vw,39vh); left: 26%; top: 30% }
-.bed .moon { width: min(11vw, 17vh); right: 3.5%; top: 13% }
-.bed .near { bottom: -15%; width: 55% }
-.bed .far { bottom: -5% }
-
-@media (max-aspect-ratio: 6/5) {
-  .far { width: 125% }
-  .near { width: 85% }
-  .bed .player { left: 70%; top: 45%; width: 49% }
-  .bed .moon { right: 7%; top: 19% }
-  .bed .copy { width: 37% }
-  .directory { width: 48vw }
-  nav button { font-size: 1.85vw }
-  .byline { font-size: 2.8vw }
-  .byline::after,.byline::before { width: 1em }
-  .bed .near { width: 94% }
-  .bed .far { width: 121% }
-}
-@media (max-aspect-ratio: 9/10) {
-  #stage:has(.bed) header:has(#full:not([hidden])) #motion {
-    position: absolute;
-    right: .6vmin;
-    top: calc(var(--round) + 9px);
-  }
-  .bed .copy { width: min(45vw,20vh); top: 15%; left: 50% }
-  .byline { font-size: min(3.9vw, 1.9vh) }
-  .bed .player { width: 75%; height: 23%; left: 46%; top: 39% }
-  .bed .moon { top: 27%; right: 6%; width: min(14vw,9vh) }
-  .directory { left: 50%; top: 52%; width: 88vw }
-  nav button { font-size: min(3.8vw,2.25vh); min-height: 5.45vh }
-  .bed .far, .far { width: 177%; bottom: -1%; right: -9% }
-  .bed .near, .near { width: 134%; bottom: -3% }
-  .bed .near { bottom: -7% }
-  .bank { width: 78%; bottom: -3% }
-  .begin { left: 50%; bottom: 6%; font-size: min(5.3vw, 3vh) }
-  .christmas .copy { width: 86vw; top: 32%; left: 50% }
-  .number { font-size: min(3.8vw, 2vh) }
-  h2 { font-size: min(10vw, 5.6vh) }
-  .page.christmas .player { width: 86%; left: 50%; top: 73%; height: 40% }
-  .guard .far, .dragon .far, .icicle .far { height: 37%; width: 166%; bottom: 0 }
-  :is(.mushrooms,.garden,.walking,.sea,.sleigh) .far { width: 155%; bottom: -5%; right: -15% }
-  .page:not(.bed) .near { bottom: -4%; width: 110% }
-  .sea .far { height: 34% }
-  .somnus .bank { bottom: -4% }
-  #previous { bottom: var(--inset); padding: 7px }
-}
-@media (max-width: 700px) {
-  dialog { padding: 56px 22px 24px }
-  dialog h2 { font-size: 30px }
-}
-@media (max-aspect-ratio: 3/2) {
-  #stage:has(.bed) #contents span { display: none }
-}
-@media (max-height: 550px) and (orientation:landscape) {
-  :root { --inset: 20px; --round: 34px }
-  .action { font-size: 15px }
-  #contents { font-size: 14px }
-  #turn { --size: 70px }
-  #previous { padding: 3px }
-  .christmas .copy { top: 49% }
-  .page:is(.garden,.mushrooms) .far { height: 88% }
-  .number { font-size: 12px }
-  .bed .moon { top: 17%; right: 6% }
-}
-
-/* One spread per Sunday. The original title strip is part of the sheet. */
-#stage:has(.comic) header { right: 52% }
-#stage:has(.comic) #turn { --size: clamp(65px, 11vmin, 138px) }
-.comic .player { left: 26%; top: 39%; width: 43%; height: 51% }
-.comic .moon { left: 38%; top: 16%; width: min(10vw, 14vh) }
-.sleigh .moon { left: 10% }
-.comic .copy {
-  left: 26%;
-  top: 77%;
-  width: 40%;
-  text-shadow: 0 2px 4px #0a1027;
-}
-.comic .copy::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -70% -20%;
-  background: radial-gradient(ellipse, #08172efa 12%, #0b1934bf 47%, transparent 71%);
-}
-blockquote {
-  font-size: min(2.05vw, 3.15vh);
-  line-height: 1.34;
-  font-style: italic;
-  text-wrap: balance;
-}
-.date {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .65em;
-  margin-top: 1em;
-  font-size: min(1.5vw, 2.1vh);
-  color: #ffdf98;
-}
-.date svg { width: .75em; height: .75em }
+#edition::before, #edition::after { content: '✦'; color: var(--gold); padding: 0 1em; font-size: .66em }
 .folio {
   position: absolute;
-  inset: 6% 4.7% 6% 50%;
-  container-type: size;
+  inset: var(--top) var(--gutter) var(--base);
   display: grid;
   place-items: center;
 }
 .print {
-  pointer-events: auto;
-  width: min(100cqw, 100cqh * var(--aspect));
-  aspect-ratio: var(--aspect);
+  position: relative;
   overflow: hidden;
+  pointer-events: auto;
+  isolation: isolate;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
   cursor: zoom-in;
-  background: #fff0d8;
-  outline: 1px solid #f7ce7f;
+  outline: 1px solid #edc780e0;
   outline-offset: 4px;
-  box-shadow: 0 0 0 3px #473323, 0 10px 35px #0b122583;
+  background: #eee1bc;
+  box-shadow: 0 0 0 3px #483624, 0 15px 38px #0006;
 }
-.picture { position: relative }
+.print.rows { overflow-y: auto; touch-action: pan-y pinch-zoom }
+.print.zoomed { overflow: auto; cursor: zoom-out; touch-action: auto }
+.print:active { cursor: grabbing }
+.paper-size { overflow: hidden; position: relative }
+.picture { position: relative; transform-origin: 0 0 }
 .scan { width: 100%; pointer-events: auto }
 #ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-.print.zoomed {
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  cursor: zoom-out;
+.guided.gliding, .gliding .paper-size, .gliding .picture {
+  transition: width .54s, height .54s, transform .54s;
+  transition-timing-function: cubic-bezier(.37,.08,.18,1);
 }
-.print.zoomed:active { cursor: grabbing }
-.zoomed .picture { width: clamp(210%, 1250px, 360%) }
+#steps, #marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#steps {
+  position: absolute;
+  left: 50%;
+  bottom: calc((var(--base) + var(--edge))/2);
+  translate: -50% 50%;
+  gap: 12px;
+}
+#steps button { display: grid; place-items: center; height: 42px; width: 44px; color: var(--gold) }
+#marks button { width: clamp(15px, 4.2vw, 25px) }
+#marks button::before { content: ''; width: 6px; height: 6px; border: 1px solid; rotate: 45deg }
+#marks [aria-current=step]::before { background: var(--gold); scale: 1.24 }
+#steps button:hover { color: white }
 
-@media (max-aspect-ratio: 9/10) {
-  #stage:has(.comic) header { right: var(--inset) }
-  .comic .player { left: 26%; top: 21%; width: 45%; height: 21% }
-  .comic .moon { left: 37%; top: 11%; width: min(10vw, 6vh) }
-  .sleigh .moon { left: 9% }
-  .comic .copy { top: 21%; left: 73%; width: 43% }
-  .comic blockquote { font-size: min(3.6vw, 1.95vh) }
-  .date { font-size: min(3.25vw, 1.6vh); margin-top: .6em }
-  .folio { inset: 33% 5% 10% }
+/* The cover is the entire first panel of the butterfly Sunday. */
+.bookplate {
+  position: absolute;
+  inset: var(--top) 0 var(--base);
+  width: min(86vw, 129vh, 1570px);
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 1.7vmin;
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  #stage:has(.comic) header { gap: 8px }
-  .comic .player { height: 45% }
-  .comic .copy { top: 76%; width: 37% }
-  .date { margin-top: .55em; font-size: 11px }
+.masthead {
+  width: 100%;
+  aspect-ratio: var(--banner);
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 0 0 3px #462f19, 0 0 0 4px #f4be71, 0 14px 35px #010a1e85;
+}
+.masthead img { pointer-events: none }
+.byline {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  font-size: clamp(16px, 2.6vmin, 28px);
+  font-variant: small-caps;
+  letter-spacing: .08em;
+}
+.byline i { font-variant: normal; font-size: .82em; letter-spacing: 0; margin-right: -.38em }
+.byline::before,.byline::after { content: ''; width: 2.5em; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)) }
+.byline::after { rotate: 180deg }
+nav {
+  display: grid;
+  grid-template-rows: repeat(5,1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 94%;
+  gap: 0 6%;
+  pointer-events: auto;
+}
+nav button {
+  display: flex;
+  align-items: baseline;
+  padding: .38em 0;
+  font-size: min(2.2vw, 2.75vh, 29px);
+  font-family: Berkshire, Georgia, serif;
+  white-space: nowrap;
+}
+nav button:hover { color: var(--gold) }
+nav small, nav time { color: var(--gold); font: .68em Georgia, serif }
+nav small { width: 2.45em; margin-right: .6em; text-align: center; font-size: .7em }
+nav i {
+  flex: 1;
+  height: 1px;
+  margin-inline: .65em;
+  border-bottom: 1px dotted #c9985a9e;
+}
+.begin {
+  pointer-events: auto;
+  padding: .5em 1.65em .6em;
+  border-radius: 4em;
+  background: linear-gradient(#b64028,#832311);
+  box-shadow: inset 0 0 0 2px #ffdf94,inset 0 0 0 4px #8f2919,inset 0 0 0 5px #de975b,0 3px #541e08,0 6px 14px #0005;
+  font: clamp(16px,2.65vmin,30px) Berkshire,Georgia,serif;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+}
+.begin:hover { transform: translateY(-2px); filter: brightness(1.12) }
+h2, .greeting { font: clamp(26px, 5vmin, 56px)/1.1 Berkshire,Georgia,serif; color: #ffdf96 }
+.ending .bookplate { justify-content: center; gap: 5vh }
+.ending h2 { font-size: min(10vw,8vh) }
+dialog {
+  padding: 48px 6% 30px;
+  width: min(94vw, 720px);
+  border: 1px solid var(--gold);
+  background: radial-gradient(ellipse at top, #243d63, #0a1631);
+  outline: 3px double #efc16e;
+  outline-offset: -9px;
+  color: var(--cream);
+  text-align: center;
+}
+dialog p { margin: 1em auto; text-wrap: pretty }
+dialog .close { position: absolute; top: 17px; right: 17px }
+dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
+.still * { transition: none !important }
+
+/* Visible only in the separate comparison edition. */
+#studies {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2em;
+  background: #071322;
+  border-bottom: 1px solid #fed28b50;
+  font: 15px Georgia,serif;
+}
+#studies select { background: #0d1a30; color: var(--cream); border: 0; font: inherit; padding: 6px }
+#studies button { padding: .45em .85em; border-radius: 1em }
+#studies button[aria-pressed=true] { color: var(--night); background: #f4cc8e }
+#studies:not([hidden]) + #stage { top: 52px }
+
+@media(max-aspect-ratio: 11/10) {
+  nav time { font-size: .76em }
+  nav button { font-size: min(2.45vw, 2.4vh) }
+  .bookplate { width: 90vw }
+}
+@media(max-width: 750px), (max-aspect-ratio: 4/5) {
+  :root { --top: 68px; --base: 66px; --gutter: 4vw; --inset: 22px }
+  #frame svg { width: 7vmin; height: 7vmin }
+  #edition { left: 42%; font-size: 14px }
+  #edition::after,#edition::before { display: none }
+  #contents span { display: none }
+  header { gap: 6px }
+  #previous { padding: 5px; left: var(--inset) }
+  .bookplate { justify-content: center; gap: min(2.7vh, 20px) }
+  nav { display: flex; flex-direction: column; width: 92% }
+  nav button { font-size: clamp(15px, min(4.55vw, 2.25vh), 26px); padding: .36em 0 }
+  .byline { font-size: min(4.5vw,2.3vh) }
+}
+@media (max-width: 550px) {
+  #studies { flex-direction: column; gap: 2px; height: 78px }
+  #studies:not([hidden]) + #stage { top: 78px }
+  #studies :is(button,select) { font-size: 14px }
+  #steps { gap: 0 }
+  #marks button { width: min(4.5vw, 20px) }
+  #edition { left: 37%; font-size: 13px }
+}
+@media (max-width: 360px) {
+  :root { --round: 30px; --inset: 16px }
+  #edition { font-size: 12px; left: 36% }
+}
+@media(max-height: 710px) and (orientation:portrait) {
+  .bookplate { gap: 1vh }
+  nav button { font-size: min(4.5vw, 2.4vh); padding-block: .28em }
+}
+@media(max-height: 560px) and (orientation:landscape) {
+  :root { --top: 53px; --base: 52px; --round: 31px; --inset: 18px; --gutter: 7vw }
+  .bookplate { width: 70vw; gap: 1vh }
+  .masthead { max-width: 98vh }
+  nav { display: grid; width: 100% }
+  nav button { font-size: min(2.5vw,3.6vh); padding-block: .14em }
+  nav time { display: none }
+  .byline { font-size: 3.6vh }
+  #turn { --size: 55px }
+  #previous { padding: 3px; bottom: 10px }
+  .begin { font-size: 14px }
 }
