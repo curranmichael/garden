@@ -46,6 +46,43 @@ function inkTheater(canvas, surface) {
       rgb += clamp(edge*.32,-.055,.03)*smoothstep(.025,.12,abs(edge));
       return vec4(rgb,1.);
     }
+    // Somnus reaches, loads the leading hoof and tucks it on the backswing.
+    vec2 gallop(int stop, int i, vec2 p, vec2 offset, float time) {
+      if (stop == 8 && i < 2) {
+        // The hoof catches on the star. Keep the reins together as Nemo sails over.
+        float t = mod(time,4.5);
+        float tip = smoothstep(.28,.8,t) - smoothstep(1.4,3.8,t);
+        vec2 pivot = vec2(1826.-p.y,p.x-1066.);
+        vec2 spill = pivot*(.049*tip-.015)*smoothstep(890.,980.,p.x);
+        if (i == 1) spill += vec2(7.,3.)*smoothstep(1290.,1370.,p.x)*smoothstep(.55,1.,t)*(1.-smoothstep(1.7,3.8,t));
+        return spill;
+      }
+      if (i != 0 || stop < 4 || stop > 7) return offset;
+      vec2 joint = stop == 4 ? vec2(1230.,1010.) : stop == 5 ? vec2(330.,1415.) :
+                   stop == 6 ? vec2(1220.,1393.) : vec2(501.,1770.);
+      vec2 leg = p-joint;
+      float beat = time*(3.9+.55*float(stop-4));
+      float reach = sin(beat), load = -cos(beat);
+      float hoof = smoothstep(-6.,stop == 5 ? 84. : 49.,leg.y);
+      float lead = smoothstep(-86.,-18.,leg.x);
+      vec2 ride = .29*offset + vec2(1.5*reach,3.3*load);
+      return ride + hoof*vec2(mix(-5.,9.,lead)*reach,mix(1.8,4.3,lead)*load-1.);
+    }
+
+    // Lead zebra and following riders. Roll the footfall back through the herd.
+    vec2 stampede(int i, vec2 p, vec2 offset, float time) {
+      if (i == 1) return offset;
+      float beat = 5.25*time + 1.3 - (i == 0 ? 0. : (800. - p.x)*.007);
+      vec2 spring = .17*offset + vec2(3.*sin(beat),-4.5*cos(beat-.28));
+      float toe = smoothstep(2110.,2220.,p.y);
+      float shin = p.x-.5*(p.y-2240.);
+      float stride = beat + (i == 0 ? -1.6*smoothstep(895.,945.,shin) : sin(.026*shin+2.3));
+      float lift = smoothstep(-.65,.95,cos(stride));
+      vec2 hoof = vec2(-9.*sin(stride),-7.*lift)*lift;
+      float pin = smoothstep(i == 0 ? 1870. : 1920.,1995.,p.y)*smoothstep(24.,85.,p.x);
+      return pin*(i == 0 ? 1. : .72)*mix(spring,hoof,toe);
+    }
+
     // The three running poses share a footfall, staggered left to right.
     vec2 stride(int stop, int i, vec2 p, vec2 offset, float time) {
       if (stop < 10 || stop > 13 || i == 0 || (stop == 13 && i != 2)) return offset;
@@ -177,6 +214,8 @@ function inkTheater(canvas, surface) {
         vec2 local = pixel - center[i];
         vec2 offset = m.xy + vec2(local.y, -local.x)*m.z;
         offset.y += local.y*m.w;
+        if (sunday == 19051015) offset = gallop(stopIndex,i,pixel,offset,time);
+        if (sunday == 19060304 && stopIndex == 8) offset = stampede(i,pixel,offset,time);
         if (sunday == 19080726) offset = stride(stopIndex,i,pixel,offset,time);
         if (sunday == 19051022) offset = mushrooms(stopIndex,i,pixel,offset,time);
         if (sunday == 19051224) offset = sleigh(stopIndex,i,pixel,offset,time);
@@ -251,7 +290,6 @@ function inkTheater(canvas, surface) {
     // Include the ink on both sides of the tracing so the old outline
     // doesn't remain on the paper when a character moves.
     ctx.lineJoin = 'round'
-    ctx.lineWidth = 6
     const outline = document.createElementNS('http://www.w3.org/2000/svg','path')
     document.querySelector('.symbols').append(outline)
     for (const [key, paths] of Object.entries(rows)) {
@@ -261,6 +299,8 @@ function inkTheater(canvas, surface) {
       const pivots = new Float32Array(6)
       const roles = []
       paths.forEach(([role,d], i) => {
+        // Somnus's reins and leading shin extend a few pixels past the tracing.
+        ctx.lineWidth = date === '1905-10-15' && (role === 'race' || role === 'tumble') ? 11 : 6
         ctx.strokeStyle = ctx.fillStyle = ['#f00','#0f0','#00f'][i]
         const path = new Path2D(d)
         ctx.stroke(path)
