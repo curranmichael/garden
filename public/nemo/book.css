@@ -268,6 +268,14 @@ h1 img { width: min(100%, 54vh); margin: 0 auto }
 .guard, .dragon { --top: #271437; --horizon: #884348; --light: #fec777 }
 .guard .far, .dragon .far { bottom: -13% }
 .walking .far, .sleigh .far { bottom: -32%; width: 108%; max-height: 84% }
+.walking .far { bottom: -16% }
+:is(.garden,.icicle) .player img { mask-image: linear-gradient(#000 84%, transparent 100%) }
+.walking .player img {
+  width: auto;
+  max-width: 100%;
+  margin: auto;
+  mask-image: radial-gradient(ellipse 65% 63% at 50% 36%, #000 79%, transparent 100%);
+}
 .icicle { --horizon: #43749e; --light: #cffeec }
 .icicle .far { width: 115%; height: 71%; right: -2% }
 .icicle .near, .icicle .bank { filter: saturate(.2) brightness(1.3); bottom: -9% }
@@ -381,10 +389,13 @@ nav button:hover { background: #f7d59620; color: var(--gold) }
   border-radius: 50%;
   width: 8%;
   aspect-ratio: 1;
+}
+.lights i, .lights .wish::before {
   background: radial-gradient(#fffbd3, #ffa70973 26%, transparent 70%);
   animation: candle 1.7s ease-in-out infinite alternate;
 }
-.lights .wish { width: 16%; min-width: 44px; animation-duration: 2.3s }
+.lights .wish { width: 16%; min-width: 44px }
+.lights .wish::before { content: ''; position: absolute; inset: 0; animation-duration: 2.3s }
 .lights .wish:is(:hover,:focus-visible) { filter: brightness(1.6) }
 @keyframes candle {
   from { opacity: .53; scale: .78 }
@@ -439,6 +450,11 @@ nav button:hover { background: #f7d59620; color: var(--gold) }
   .bed .far { width: 121% }
 }
 @media (max-aspect-ratio: 9/10) {
+  #stage:has(.bed) header:has(#full:not([hidden])) #motion {
+    position: absolute;
+    right: .6vmin;
+    top: calc(var(--round) + 9px);
+  }
   .bed .copy { width: min(45vw,20vh); top: 15%; left: 50% }
   .byline { font-size: min(3.9vw, 1.9vh) }
   .bed .player { width: 75%; height: 23%; left: 46%; top: 39% }
@@ -485,6 +501,7 @@ nav button:hover { background: #f7d59620; color: var(--gold) }
 #stage:has(.comic) #turn { --size: clamp(65px, 11vmin, 138px) }
 .comic .player { left: 26%; top: 39%; width: 43%; height: 51% }
 .comic .moon { left: 38%; top: 16%; width: min(10vw, 14vh) }
+.sleigh .moon { left: 10% }
 .comic .copy {
   left: 26%;
   top: 77%;
@@ -548,6 +565,7 @@ blockquote {
   #stage:has(.comic) header { right: var(--inset) }
   .comic .player { left: 26%; top: 21%; width: 45%; height: 21% }
   .comic .moon { left: 37%; top: 11%; width: min(10vw, 6vh) }
+  .sleigh .moon { left: 9% }
   .comic .copy { top: 21%; left: 73%; width: 43% }
   .comic blockquote { font-size: min(3.6vw, 1.95vh) }
   .date { font-size: min(3.25vw, 1.6vh); margin-top: .6em }

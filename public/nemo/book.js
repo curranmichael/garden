@@ -185,7 +185,11 @@ function flip(front, reverse, pull) {
   const paper = document.createElement('div')
   paper.className = 'fold'
   pages.append(wrapper)
+  // Reparenting a zoomed sheet resets its scroll position in Chrome.
+  const print = front.querySelector('.print.zoomed')
+  const offset = print && [print.scrollLeft, print.scrollTop]
   wrapper.append(front, paper)
+  if (print) print.scrollTo(...offset)
   const distance = innerWidth + innerHeight
   const finish = reverse ? 0 : distance
   let from = reverse ? distance : 0
@@ -320,7 +324,8 @@ stage.addEventListener('pointerdown', e => {
     touch.scroll = [print.scrollLeft, print.scrollTop]
   }
   // Leave taps on the corner to the native button click, including touch.
-  ;(corner ? turn : stage).setPointerCapture(e.pointerId)
+  const surface = corner ? turn : stage
+  surface.setPointerCapture(e.pointerId)
 })
 stage.addEventListener('pointermove', e => {
   if (touch?.id !== e.pointerId) return
