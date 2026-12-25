@@ -1,0 +1,54 @@
+// node scripts/test-nemo.mjs [http://localhost:3000/nemo]
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+
+const browser = await chromium.launch({ channel: 'chrome' })
+const url = process.argv[2] || new URL('../public/nemo.html', import.meta.url).href
+try {
+  const page = await browser.newPage({ reducedMotion: 'reduce', hasTouch: true, viewport: {width: 375, height: 667} })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('requestfailed', request => errors.push(request.url().slice(0,100)))
+  page.setDefaultTimeout(5000)
+  await page.goto(url)
+  await page.tap('.begin')
+  let stops = 0
+  for (let i = 1; i <= 10; i++) {
+    const title = await page.locator('nav button').nth(i-1).evaluate(b => b.lastChild.textContent)
+    await page.getByRole('heading', {name: title}).waitFor()
+    await page.tap('.read')
+    await page.locator('#print').evaluate(image => image.decode())
+    await page.tap('#view')
+    await page.tap('#zoomIn')
+    await page.tap('#zoomOut')
+    for (let n = 1; await page.locator('#reader').isVisible(); n++) {
+      const count = await page.innerText('#count')
+      assert.ok(count.startsWith('Panel ' + n + ' of '), count)
+      const box = await page.locator('#panel').boundingBox()
+      assert.ok(box.width > 50 && box.height > 50 && box.x >= -1 && box.y >= 0, title)
+      stops++
+      await page.keyboard.press('ArrowRight')
+    }
+    await page.tap('#turn')
+  }
+  assert.equal(stops, 120)
+  await page.tap('.christmas .action')
+  await page.tap('#contents')
+  await page.tap('nav button:nth-child(8)')
+  await page.waitForSelector('.walking')
+  await page.tap('#previous')
+  await page.waitForSelector('.garden')
+  await page.tap('#contents')
+  await page.tap('#cover')
+  await page.setViewportSize({width: 1366, height: 768})
+  await page.emulateMedia({reducedMotion: 'no-preference'})
+  await page.reload()
+  await page.click('#turn')
+  await page.waitForSelector('.sheet')
+  await page.waitForSelector('.sheet', {state:'detached'})
+  await page.waitForSelector('.somnus')
+  assert.deepEqual(errors, [])
+  console.log('Passed 10 dreams, ' + stops + ' panels, touch, keyboard and animated navigation.')
+} finally {
+  await browser.close()
+}
