@@ -85,7 +85,7 @@ function compose(page, anchor) {
   })
   const count = tiles.length
   const links = passages[date] || {}
-  const crossing = passageLayer(folio,original,tiles)
+  const crossing = passageLayer(folio,original,tiles,date,anchor)
   let skipping = false
   const marks = find('#marks'), back = find('#back'), ahead = find('#ahead')
   let step = anchor-1, active, offset, grab, animate, width, height

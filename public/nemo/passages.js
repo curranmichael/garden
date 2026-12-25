@@ -2,6 +2,13 @@
 // the same original scan. A passage can be played or scrubbed either way.
 const passages = {
   '1905-10-15': {
+    3: [1140, enterSomnus],
+    5: [1370, flight, 4],
+    6: [1090, flight, 5],
+    7: [1140, flight, 6],
+    8: [1140, flight, 7],
+    9: [1370, stumble],
+    10: [1390, flight, 9],
     11: [1380, crossGutter, 10, tumble],
     12: [1350, crossGutter, 11, tumble],
   },
@@ -55,7 +62,7 @@ const ramp = (v,a,b) => smooth(clamp((v-a)/(b-a),0,1))
 
 // A single transparent layer over the strip, used only during a crossing.
 // Its buffer stays the same size as the paper opens and closes.
-function passageLayer(folio, scan, tiles) {
+function passageLayer(folio, scan, tiles, date, anchor) {
   const canvas = document.createElement('canvas')
   canvas.className = 'passage'
   canvas.hidden = true
@@ -63,9 +70,10 @@ function passageLayer(folio, scan, tiles) {
   folio.append(canvas)
   const w = scan.naturalWidth, h = scan.naturalHeight
   const poses = new Map()
+  if (date === '1905-10-15' && moving && !scan.src.startsWith('file:')) warmRace(scan,poses,anchor)
   let density, width, height
 
-  function frame({left,top,pw,ph,scale}, dx=0, dy=0) {
+  function frame({left,top,pw,ph,scale}, dx=0, dy=0, underlay) {
     const x = (width-pw*scale)/2+dx, y = (height+12-ph*scale)/2+dy
     ctx.setTransform(density,0,0,density,0,0)
     ctx.strokeStyle = '#edc780'
@@ -77,6 +85,7 @@ function passageLayer(folio, scan, tiles) {
     ctx.beginPath()
     ctx.rect(left,top,pw,ph)
     ctx.clip()
+    underlay?.(ctx)
     ctx.drawImage(scan,0,0)
   }
 
@@ -120,7 +129,7 @@ function passageLayer(folio, scan, tiles) {
     }
     ctx.clearRect(0,0,canvas.width,canvas.height)
     ctx.save()
-    draw({ctx,frame,shade,area,scan,poses,width,height,a:tiles[i],b:tiles[i+1]},clamp((t-.07)/.86,0,1),...args)
+    draw({ctx,frame,shade,area,scan,poses,width,height,density,a:tiles[i],b:tiles[i+1]},clamp((t-.07)/.86,0,1),...args)
     ctx.restore()
   }
   return paint
@@ -134,12 +143,16 @@ function between(a,b,t) {
 // Open the paper across the gutter, carry one piece of ink through
 // both drawings, and settle on the next printed pose. Cache just the
 // silhouette and its backing, never a separate copy of the whole page.
-function crossGutter(scene,t,n,prepare) {
-  const {ctx,frame,scan,poses,width,height,a,b} = scene
+function joinFrames({frame,width,height,a,b},t) {
   const pw = b.left+b.pw-a.left, top = Math.min(a.top,b.top)
   const ph = Math.max(a.top+a.ph,b.top+b.ph)-top
   const spread = {left:a.left,top,pw,ph,scale:Math.min(width*.94/pw,height/ph)}
   frame(between(t < .5 ? a : b,spread,ramp(Math.min(t,1-t),0,.30)))
+}
+
+function crossGutter(scene,t,n,prepare) {
+  const {ctx,scan,poses} = scene
+  joinFrames(scene,t)
   // An unpacked file: scan can't be sampled for the star-field grain.
   if (prepare === tumble && scan.src.startsWith('file:')) return
   const u = ramp(t,.12,.88)
@@ -169,39 +182,8 @@ function crossGutter(scene,t,n,prepare) {
   }
 }
 
-// Fill the silhouette once using nearby grains from the same star field.
-// Ignore bright stars and the cutout itself when looking for a donor.
-function nightSky(scan,n,path) {
-  const sky = document.createElement('canvas')
-  const w = sky.width = 405, h = sky.height = 326
-  const x = [14,445,878][n-10], y = 1988
-  const c = sky.getContext('2d',{willReadFrequently:true})
-  c.translate(-x,-y)
-  c.drawImage(scan,0,0)
-  c.globalCompositeOperation = 'destination-out'
-  c.lineWidth = 11
-  c.lineJoin = 'round'
-  c.fill(path)
-  c.stroke(path)
-  const src = c.getImageData(0,0,w,h).data
-  const patch = c.createImageData(w,h)
-  const pixels = new Uint32Array(src.buffer), fill = new Uint32Array(patch.data.buffer)
-  const ceiling = [42,90,105][n-10]
-  let seed = n
-  const jitter = () => ((seed = Math.imul(seed,1664525)+1013904223 | 0)/2147483648)
-  for (let i=0;i<w*h;i++) {
-    if (src[i*4+3] === 255) continue
-    for (let r=6; r<180; r+=3) {
-      const u = i%w+Math.round(r*jitter()), v = Math.floor(i/w)+Math.round(r*.7*jitter())
-      const j = (v*w+u)*4
-      if (u<0 || u>=w || src[j+3] !== 255 || src[j+1]>ceiling) continue
-      fill[i] = pixels[j/4]
-      break
-    }
-  }
-  c.putImageData(patch,0,0)
-  return ctx => ctx.drawImage(sky,x,y)
-}
+// The last three stages of the fall share the same sky repair as
+// the release from the reins, so changing direction reuses the pose.
 
 function tumble(scan,n) {
   const [x,y,lift,turn,tuck] = {
@@ -209,7 +191,9 @@ function tumble(scan,n) {
   }[n]
   const path = new Path2D(cutouts['1905-10-15'][n][0][1])
   const balloon = n === 10 && new Path2D('M322 2217L304 2211L323 2210Q319 2172 350 2178L390 2178Q421 2183 418 2215L415 2270Q413 2295 389 2294L347 2294Q320 2290 322 2260Z')
-  return {x,y,lift,turn,tuck,path,balloon,patch:nightSky(scan,n,path)}
+  const box = [[14,1988,405,326],[445,1988,405,326],[878,1988,405,326]][n-10]
+  const sample = [[177,2250,48,37],[640,2024,44,55],[917,2040,58,94]][n-10]
+  return {x,y,lift,turn,tuck,path,balloon,size:1,patch:patchPaper(scan,path,box,sample)}
 }
 
 // Reunite the pictures on their original sheet, then follow the next one.
