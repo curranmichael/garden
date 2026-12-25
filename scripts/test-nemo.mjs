@@ -34,7 +34,7 @@ try {
     for (const size of ['wide','narrow']) {
       let next = 1
       for (const [first,last] of groups[date][size]) {
-        assert.ok(first === next && last >= first, date + ' ' + size)
+        assert.ok(first === next && (last === first || last === first+1), date + ' ' + size)
         next = last + 1
       }
       assert.equal(next - 1, panels[date].length, date + ' ' + size)
@@ -128,7 +128,7 @@ try {
   await page.click('#zoom')
   const paper = page.locator('.print.zoomed')
   const position = await paper.evaluate(p => [p.scrollLeft, p.scrollTop])
-  assert.ok(position.every(n => n > 0))
+  assert.ok(position[0] > 0, 'the masthead zooms around the middle of the strip')
   await page.mouse.move(1346, 748)
   await page.mouse.down()
   await page.mouse.move(1040, 495, {steps: 5})

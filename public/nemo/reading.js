@@ -1,47 +1,74 @@
-// One-based runs of panels that read together. Keep shared scenery and
-// overlapping insets on their original sheet, even on a narrow screen.
-const groups = {
-  "1905-10-15": {
-    wide: [[1,3],[4,7],[8,13]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,11],[12,13]]
+// Stops include the illustrated masthead. Each pair starts at the given stop.
+// Pairs in "joined" share a picture or action even on the narrowest screen.
+// A link describes the move INTO that stop, played backwards on the way back.
+const sequences = {
+  // The challenge, chase and collision occupy one broad frame apiece.
+  // Let the four little poses at the foot of the sheet read as two flips.
+  '1905-10-15': {
+    joined: [10,12],
+    links: {4:'return',5:'flight',6:'match',7:'flight',8:'match',9:'fall',10:'return',12:'fall'},
   },
-  "1905-10-22": {
-    wide: [[1,4],[5,12]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12]]
+  // The stalks get taller, then the same four columns collapse from the left.
+  '1905-10-22': {
+    pairs: [3,5,7,9,11],
+    links: {5:'return',7:'rise',8:'rise',9:'fall',10:'fall',11:'fall',12:'wake'},
   },
-  "1905-11-05": {
-    wide: [[1,4],[5,10],[11,12],[13,13]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12],[13,13]]
+  // Rising water, a single drifting bed, a leap and then the descent.
+  '1905-11-05': {
+    pairs: [2,6,8,11],
+    links: {4:'rise',5:'match',6:'flight',7:'flight',8:'fall',10:'drift',11:'return',13:'wake'},
   },
-  "1905-12-03": {
-    wide: [[1,5],[6,10],[11,12],[13,14]],
-    narrow: [[1,1],[2,3],[4,5],[6,10],[11,12],[13,14]]
+  // The four corner pictures orbit the moon. Follow the numbered captions
+  // through the broken bed, into the round opening, then out across the nose.
+  '1905-12-03': {
+    pairs: [2,4,11], joined: [13],
+    links: {4:'rise',5:'rise',6:'return',7:'drift',8:'return',9:'reveal',10:'drift',11:'return',13:'fall'},
   },
-  "1906-03-04": {
-    wide: [[1,6],[7,10]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7],[8,8],[9,9],[10,10]]
+  // Arrival and registration, the procession, then a gallop under the banners.
+  '1906-03-04': {
+    pairs: [2,5,7],
+    links: {4:'return',7:'return',8:'drift',9:'flight',10:'wake'},
   },
-  "1906-07-22": {
-    wide: [[1,2],[3,4],[5,6]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,6]]
+  // Trumpets pass across the long panel. The closed and open eyes rhyme.
+  '1906-07-22': {
+    pairs: [3],
+    links: {2:'drift',4:'match',5:'reveal',6:'wake'},
   },
-  "1906-08-12": {
-    wide: [[1,4],[5,7]],
-    narrow: [[1,1],[2,2],[3,3],[4,4],[5,5],[6,7]]
+  // Climb the stem. Drop under the umbrella before entering the bedroom inset.
+  '1906-08-12': {
+    pairs: [3],
+    links: {2:'drift',3:'rise',4:'rise',5:'return',6:'reveal',7:'wake'},
   },
-  "1908-07-26": {
-    wide: [[1,10],[11,16]],
-    narrow: [[1,5],[6,7],[8,8],[9,10],[11,12],[13,14],[15,16]]
+  // Feet on the floor, in the street, above the roofs, then caught on a spire.
+  '1908-07-26': {
+    pairs: [1,4,6,9], joined: [11,13],
+    links: {4:'rise',5:'rise',6:'return',7:'rise',8:'drift',9:'flight',10:'flight',11:'return',13:'drift',15:'fall',16:'wake'},
   },
-  "1905-12-17": {
-    wide: [[1,6],[7,11],[12,13],[14,15]],
-    narrow: [[1,1],[2,3],[4,6],[7,8],[9,9],[10,10],[11,11],[12,13],[14,15]]
+  // Give the palace, vaulted stable and crowd of dolls separate reveals.
+  '1905-12-17': {
+    pairs: [2,4,7,12], joined: [14],
+    links: {6:'drift',7:'return',9:'reveal',10:'return',11:'drift',12:'return',14:'fall'},
   },
-  "1905-12-24": {
-    wide: [[1,5],[6,9],[10,14]],
-    narrow: [[1,1],[2,3],[4,5],[6,6],[7,7],[8,8],[9,9],[10,10],[11,11],[12,12],[13,14]]
-  }
+  // Follow the reins across each roof. Cut on the word split between 7 and 8.
+  '1905-12-24': {
+    pairs: [2,4], joined: [13],
+    links: {4:'flight',6:'return',7:'drift',8:'match',9:'flight',10:'match',11:'flight',12:'match',13:'fall'},
+  },
 }
+
+function runs(date, narrow) {
+  const {pairs = [], joined = []} = sequences[date]
+  const result = []
+  for (let first = 1; first <= panels[date].length;) {
+    const pair = joined.includes(first) || (!narrow && pairs.includes(first))
+    const last = pair ? first+1 : first
+    result.push([first,last])
+    first = last+1
+  }
+  return result
+}
+const groups = Object.fromEntries(Object.keys(sequences).map(date =>
+  [date, { wide:runs(date,false), narrow:runs(date,true) }]))
 
 function bounds(stops) {
   const left = Math.min(...stops.map(s => s[0]))
