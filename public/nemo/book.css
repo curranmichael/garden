@@ -9,7 +9,6 @@
   --night: #0b182b;
   --top: clamp(72px, 10vh, 100px);
   --base: clamp(60px, 8.5vh, 90px);
-  --gutter: max(4.5vw, 54px);
   --edge: clamp(8px, 1.65vmin, 22px);
   --inset: calc(2.1 * var(--edge) + 4px);
   --round: clamp(35px, 4.7vmin, 50px);
@@ -55,7 +54,7 @@ img { display: block; pointer-events: none }
   overflow: hidden;
   pointer-events: none;
 }
-#stage { position: fixed; pointer-events: auto; touch-action: pinch-zoom; container-type: size }
+#stage { position: fixed; overflow: clip; pointer-events: auto; touch-action: pinch-zoom; container-type: size }
 #pages { isolation: isolate }
 #frame {
   position: absolute;
@@ -178,23 +177,27 @@ header button { pointer-events: auto }
 #edition::before, #edition::after { content: '✦'; color: var(--gold); padding: 0 1em; font-size: .66em }
 .folio {
   position: absolute;
-  inset: var(--top) var(--gutter) var(--base);
-  display: grid;
-  place-items: center;
+  inset: var(--top) calc(var(--edge) + 1px) var(--base);
+  overflow: clip;
 }
 .print {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
   overflow: hidden;
   pointer-events: auto;
   isolation: isolate;
   scrollbar-width: none;
   overscroll-behavior: contain;
-  cursor: zoom-in;
-  outline: 1px solid #edc780e0;
-  outline-offset: 4px;
+  cursor: pointer;
   background: #eee1bc;
-  box-shadow: 0 0 0 3px #483624, 0 15px 38px #0006;
+  outline: 1px solid rgb(237 199 128 / var(--focus));
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px rgb(72 54 36 / var(--focus)), 0 12px 28px #0005;
 }
+.print.current { cursor: zoom-in; z-index: 1 }
+.magnified .print:not(.current) { visibility: hidden }
 .print.zoomed { overflow: auto; cursor: zoom-out; touch-action: auto }
 .print:active { cursor: grabbing }
 .paper-size { overflow: hidden; position: relative }
@@ -318,7 +321,7 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   .bookplate { width: 90vw }
 }
 @media(max-width: 750px) and (orientation:portrait), (max-aspect-ratio: 4/5) {
-  :root { --top: 68px; --base: 66px; --gutter: 4vw; --inset: 22px }
+  :root { --top: 68px; --base: 66px; --inset: 22px }
   #frame svg { width: 7vmin; height: 7vmin }
   #edition { left: 42%; font-size: 14px }
   #edition::after,#edition::before { display: none }
@@ -330,7 +333,7 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav button { font-size: clamp(15px, min(4.55vw, 2.25vh), 26px); padding: .36em 0 }
   .byline { font-size: min(4.5vw,2.3vh) }
 }
-@media (max-width: 940px) {
+@media (max-width: 990px) {
   #marks { display: none }
   #progress { display: block; min-width: 82px; text-align: center; font-size: 17px }
 }
@@ -351,7 +354,7 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav button { font-size: min(4.5vw, 2.4cqh); padding-block: .28em }
 }
 @media(max-height: 640px) and (orientation:landscape) {
-  :root { --top: 53px; --base: 52px; --round: 31px; --inset: 18px; --gutter: 7vw }
+  :root { --top: 53px; --base: 52px; --round: 31px; --inset: 18px }
   .bookplate { width: 76vw; gap: 1cqh; bottom: 20px }
   .masthead { max-width: 98cqh }
   nav { display: grid; width: 100% }

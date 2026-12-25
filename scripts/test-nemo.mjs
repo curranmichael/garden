@@ -16,8 +16,8 @@ try {
   await nav.first().waitFor()
   assert.equal(await page.locator('#audio, #reader, .player, blockquote').count(), 0)
   assert.equal(await page.getAttribute('#motion', 'aria-pressed'), 'false')
-  const {stories, panels, cutouts, groups} = await page.evaluate(() =>
-    ({stories: dreams.filter(d => d.date), panels, cutouts, groups}))
+  const {stories, panels, cutouts} = await page.evaluate(() =>
+    ({stories: dreams.filter(d => d.date), panels, cutouts}))
   assert.equal(stories.length, 10)
   assert.deepEqual(await nav.evaluateAll(list => list.map(b => ({
     title: b.querySelector('small').nextSibling.textContent.trim(), date: b.querySelector('time').dateTime,
@@ -31,32 +31,26 @@ try {
       assert.ok(0 <= l && l < r && r <= 100 && 0 <= t && t < b && b <= 100, date)
       assert.ok(paths?.length && paths.every(([role, path]) => role && path.startsWith('M')), date)
     })
-    for (const size of ['wide','narrow']) {
-      let next = 1
-      for (const [first,last] of groups[date][size]) {
-        assert.ok(first === next && (last === first || last === first+1), date + ' ' + size)
-        next = last + 1
-      }
-      assert.equal(next - 1, panels[date].length, date + ' ' + size)
-    }
   }
 
-  const scan = page.locator('.page.comic:not([inert]) .print.guided .picture img.scan')
+  const scan = page.locator('.page.comic:not([inert]) .print.current .picture img.scan')
   const marks = page.locator('#marks button')
   async function spread(i, panel = 1) {
     const {title, date} = stories[i-1]
     const {width, height} = page.viewportSize()
-    const parts = groups[date][width < height ? 'narrow' : 'wide']
-    const step = parts.findIndex(([,last]) => last >= panel)
+    const parts = panels[date]
+    const step = panel-1
     const comic = page.locator(`.page.comic[data-date="${date}"]:not([inert])`)
     await comic.waitFor()
     assert.equal(await page.locator('#studies, [data-layout], .player, blockquote').count(), 0)
     assert.equal(await marks.count(), parts.length, title)
     assert.equal(await marks.nth(step).getAttribute('aria-current'), 'step', title)
     assert.equal(await comic.locator('.print .picture #ink').count(), 1)
+    assert.equal(await comic.locator('.print').count(), parts.length)
+    assert.equal(await comic.locator('.print.current').getAttribute('data-index'), String(step))
     assert.ok((await scan.getAttribute('alt')).includes(title), title)
-    const print = await comic.locator('.print').boundingBox()
-    assert.ok(print.width > 200 && print.height > 180 && print.y + 180 <= height, title)
+    const print = await comic.locator('.print.current').boundingBox()
+    assert.ok(print.width > 100 && print.height > 50 && print.y + print.height <= height && Math.abs(print.x + print.width/2 - width/2) < 1, title + JSON.stringify(print))
     if (panel === 1) assert.ok(Math.abs((await scan.boundingBox()).y - print.y) < 1, title + ' opens at the top')
     assert.ok(await scan.evaluate(async (img, file) => {
       await img.decode()
@@ -78,7 +72,7 @@ try {
       await page.waitForSelector('.print:not(.zoomed)')
       assert.equal((await scan.boundingBox()).width, width)
     } else if (i === 2) {
-      const count = groups[stories[i-1].date].narrow.length
+      const count = panels[stories[i-1].date].length
       await page.mouse.move(305, 175)
       await page.mouse.down()
       await page.mouse.move(65, 175, {steps: 8})
@@ -93,9 +87,9 @@ try {
   await nav.nth(7).tap()
   await spread(8)
   await page.tap('#zoom')
-  const enlarged = await page.locator('.print').boundingBox()
+  const enlarged = await page.locator('.print.current').boundingBox()
   const space = await page.locator('.folio').boundingBox()
-  assert.ok(Math.abs(enlarged.height - space.height) < 1, 'zoom uses the available height')
+  assert.ok(Math.abs(enlarged.height + 12 - space.height) < 1, 'zoom uses the available height')
   await page.tap('#zoom')
   await page.tap('#previous')
   await spread(7)
@@ -115,7 +109,7 @@ try {
   await spread(5, 9)
   await page.tap('#zoom')
   const herd = await scan.boundingBox()
-  const viewport = await page.locator('.print').boundingBox()
+  const viewport = await page.locator('.print.current').boundingBox()
   const hooves = herd.y + herd.height*.91
   assert.ok(hooves > viewport.y && hooves < viewport.y + viewport.height,
     'zoom follows the zebras near the bottom of the sheet')
@@ -132,7 +126,7 @@ try {
   else {
     await page.waitForSelector('#ink')
     assert.equal(await page.locator('#ink').evaluate(c => c.getContext('webgl2').getError()), 0)
-    const drawing = page.locator('.print')
+    const drawing = page.locator('.print.current')
     const frame = await drawing.screenshot()
     await page.mouse.move(210, 170)
     await page.waitForTimeout(300)
@@ -140,6 +134,7 @@ try {
   }
   await page.click('#zoom')
   const paper = page.locator('.print.zoomed')
+  await page.waitForFunction(() => !reader.animate)
   const position = await paper.evaluate(p => [p.scrollLeft, p.scrollTop])
   assert.ok(position[0] > 0, 'the masthead zooms around the middle of the strip')
   await page.mouse.move(1346, 748)
@@ -164,84 +159,75 @@ try {
   await page.click('#back')
   assert.equal((await scan.boundingBox()).y, top)
   await marks.last().click()
-  const frame = await page.locator('.print').boundingBox(), sheet = await scan.boundingBox()
+  const frame = await page.locator('.print.current').boundingBox(), sheet = await scan.boundingBox()
   assert.ok(Math.abs(sheet.y + sheet.height - frame.y - frame.height) < 1, 'the last stop reaches the bottom margin')
   await page.click('#ahead')
   await page.waitForSelector('.page.ending:not([inert])')
 
-  // At half travel both pairs of legs share the skyline. Pulling back
-  // cancels the move. Crossing in reverse should pass through the same shot.
+  // Pull the skyline partway across the screen and cancel. Tapping a
+  // neighbor then centers that drawing without entering zoom.
   await page.goto(url + '?comic=8&panel=11')
   await spread(8, 11)
   await page.click('#motion')
-  const bed = page.locator('.print')
+  const bed = page.locator('.print[data-index="10"]')
   const start = await bed.boundingBox()
-  const drag = async (x, dx) => {
-    await page.mouse.move(x, 380)
-    await page.mouse.down()
-    await page.mouse.move(x + dx, 380)
-    return bed.boundingBox()
-  }
-  const both = await drag(760, -245)
-  assert.ok(both.width > start.width * 1.75)
-  await page.mouse.move(747, 380)
+  await page.mouse.move(690,380)
+  await page.mouse.down()
+  await page.mouse.move(612,380)
+  assert.ok(Math.abs((await bed.boundingBox()).x - start.x + 78) < 1)
+  await page.mouse.move(678,380)
   await page.mouse.up()
-  await page.waitForFunction(w => document.querySelector('.print').getBoundingClientRect().width === w, start.width)
-  await spread(8, 11)
-  await drag(760, -490)
+  const resting = () => page.waitForFunction(() => !reader.animate)
+  await resting()
+  assert.deepEqual(await bed.boundingBox(),start)
+  await page.click('.print[data-index="11"]')
+  await resting()
+  await spread(8,12)
+  assert.equal(await page.getAttribute('#zoom','aria-pressed'),'false')
+  await page.mouse.move(730,380)
+  await page.mouse.down()
+  await page.mouse.move(552,380,{steps:4})
   await page.mouse.up()
-  await spread(8, 13)
-  assert.deepEqual(await drag(605, 245), both)
-  await page.mouse.up()
-  assert.ok(await bed.evaluate(async print => {
-    await new Promise(requestAnimationFrame)
-    const ink = print.querySelector('#ink')
-    const a = print.getBoundingClientRect(), b = ink.getBoundingClientRect()
-    return ink.hidden || ['x','y','width','height'].every(key => Math.abs(a[key]-b[key]) < 1)
-  }), 'the ink follows the camera on the same frame')
-  await page.click('#motion')
-  assert.deepEqual(await bed.boundingBox(), start, 'pause completes the return to the first pair')
-  await page.click('#ahead')
-  await spread(8, 13)
-  await page.setViewportSize({width: 375, height: 667})
-  await marks.nth(groups[stories[7].date].narrow.length - 1).waitFor({state:'attached'})
-  await spread(8, 13)
+  await resting()
+  await spread(8,13)
+  await page.setViewportSize({width:375,height:667})
+  await page.waitForFunction(() => reader.fits)
+  await spread(8,13)
   await page.goto(url + '?compare&layout=guided')
   await spread(8, 13)
   await page.goto(url + '?compare&layout=rows&comic=8&panel=13')
   await spread(8, 13)
 
-  // Read every connection from both ends, including the instant of a cut.
+  // Every original panel must be reachable in order. On a phone even
+  // the widest picture leaves a visible, tappable edge on both sides.
   for (const [width,height] of [[390,844],[1440,900]]) {
     await page.setViewportSize({width,height})
     const checked = await page.evaluate(async () => {
+      setMotion(false)
       let count = 0
       for (let n=1; n<=10; n++) {
-        setMotion(false)
         await go(n)
-        reader.settle()
-        setMotion(true)
-        const distance = Math.min(490,find('.folio').clientWidth*.74)
-        const pose = fraction => {
-          reader.drag(distance*fraction)
-          return find('.picture').style.transform
-        }
-        for (let i=1; i<find('#marks').childElementCount; i++) {
-          const forward = [.25,.5,.75].map(pose)
-          reader.drag(distance)
-          reader.moveBy(1)
-          const reverse = [-.25,-.5,-.75].map(pose).reverse()
-          if (forward.some((value,j) => value !== reverse[j] || !value)) throw Error(dreams[n].title+' part '+i)
-          reader.settle()
+        const prints = [...document.querySelectorAll('.print')]
+        const box = i => prints[i].getBoundingClientRect()
+        const area = find('.folio').getBoundingClientRect()
+        for (let i=0; i<prints.length; i++) {
+          if (i) find('#ahead').click()
+          const b = box(i)
+          const aligned = Math.abs(b.x+b.width/2-innerWidth/2) < 1 && b.top >= area.top && b.bottom <= area.bottom
+          const previous = !i || (box(i-1).right <= b.left+1 && box(i-1).right > area.left+24)
+          const next = !prints[i+1] || (box(i+1).left >= b.right-1 && box(i+1).left < area.right-24)
+          if (!aligned || !previous || !next || !prints[i].contains(ink)) throw Error(dreams[n].title+' panel '+(i+1))
           count++
         }
+        for (let i=1; i<prints.length; i++) find('#back').click()
+        if (!prints[0].contains(ink)) throw Error(dreams[n].title)
       }
       return count
     })
-    assert.equal(checked, width < height ? 108 : 76)
+    assert.equal(checked,120)
   }
   assert.deepEqual(errors, [])
-  console.log('Passed 10 scans, 120 panels, 184 reversible transitions, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 centered panels with visible neighbors on desktop and phone, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }

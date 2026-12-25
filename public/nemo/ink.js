@@ -360,13 +360,14 @@ function inkTheater(canvas, surface, schedule) {
     upload(1, matte)
   }
 
-  // A gesture in the first panel sets up the answer in the second.
-  // Cue each actor on entry, so the reader can set the pace between moves.
-  function focus(first, last) {
+  // Slide the canvas to the lit crop without uploading another texture.
+  function focus(index) {
+    picture = canvas.parentElement
+    view = picture.closest('.print, .masthead')
+    lastView = null
     for (const shot of scenes) {
-      const n = shot.stop+1
-      const active = first <= n && n <= last
-      if (active && !shot.active) shot.start = time + (n-first)*.46
+      const active = shot.stop+1 === index
+      if (active && !shot.active) shot.start = time
       shot.active = active
     }
   }

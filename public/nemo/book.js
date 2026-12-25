@@ -41,7 +41,7 @@ function flip(front, reverse, pull) {
   paper.className = 'fold'
   pages.append(wrapper)
   // Reparenting a sheet resets its scroll position in Chrome.
-  const print = front.querySelector('.print')
+  const print = front.querySelector('.print.zoomed')
   const offset = print && [print.scrollLeft, print.scrollTop]
   wrapper.append(front, paper)
   if (print) print.scrollTo(...offset)
@@ -105,7 +105,7 @@ async function makePage(i) {
   try { await scan.decode() } catch { return }
   if (date) {
     article.dataset.date = date
-    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"><svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/><path/></svg></div></div></div></div>'
+    article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"><svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg></div></div></div></div>'
   } else {
     const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
     article.innerHTML = `<div class="bookplate">
@@ -135,7 +135,7 @@ async function go(i, pull, anchor = 1) {
   }
   const {article, source, scan} = incoming
   pages.append(article)
-  const next = article.dataset.date && compose(article, anchor, true)
+  const next = article.dataset.date && compose(article, anchor)
   if (page) {
     reader?.settle()
     page.inert = true
@@ -147,7 +147,8 @@ async function go(i, pull, anchor = 1) {
   current = i
   page = article
   // A phone can rotate while the incoming page is still under the fold.
-  reader = next && !next.fits ? compose(page, anchor, true) : next
+  reader = next
+  if (reader && !reader.fits) reader.resize()
   page.inert = false
   turn.classList.remove('turning')
   prev.hidden = !i
@@ -162,19 +163,19 @@ async function go(i, pull, anchor = 1) {
     reader.mount()
   }
   turning = false
-  scan.after(ink)
+  const focus = reader?.scan || scan
+  focus.after(ink)
+  ink.style.opacity = 1
   if (film && !scan.src.startsWith('file:')) {
     film.mount(scan, source)
-    film.focus(...(reader?.range || [1,1]))
+    film.focus(reader?.position || 1)
     if (moving) film.show()
   }
 }
 
 window.addEventListener('resize', () => {
   if (!reader || turning) return
-  reader.settle()
-  reader = compose(page, reader.position)
-  reader.mount()
+  reader.resize()
 })
 turn.onclick = e => {
   if (!e.detail || !draggedCorner) go((current + 1) % dreams.length)
@@ -224,7 +225,7 @@ stage.addEventListener('pointermove', e => {
   if (touch.scroll && e.pointerType === 'mouse') {
     touch.print.scrollTo(touch.scroll[0] + dx, touch.scroll[1] + dy)
   }
-  if (touch.print && !touch.scroll && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+  if (reader && !touch.corner && !touch.scroll && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
     if (reader.drag(dx)) touch.scrub = true
   }
   if (!touch.corner || !moving) return
@@ -237,7 +238,7 @@ stage.addEventListener('pointermove', e => {
 })
 stage.addEventListener('lostpointercapture', e => {
   if (touch?.id !== e.pointerId) return
-  if (touch.scrub) reader.moveBy(0)
+  if (touch.scrub) reader.release(0)
   touch.released = true
   touch = null
 })
@@ -246,14 +247,20 @@ stage.addEventListener('pointerup', e => {
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y
   if (touch.scrub) {
     touch.scrub = false
-    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) follow(-Math.sign(dx))
-    else reader.moveBy(0)
+    reader.release(Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) ? -Math.sign(dx) : 0)
   } else if (Math.hypot(dx,dy) <= 9) {
-    if (touch.print) reader?.magnify(e)
+    if (touch.print) reader?.select(touch.print,e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
     follow(dx < 0 ? 1 : -1)
   }
 })
+stage.addEventListener('wheel', e => {
+  if (!reader || reader.enlarged || e.ctrlKey) return
+  const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX
+  if (!dx || (!e.shiftKey && Math.abs(dx) < Math.abs(e.deltaY))) return
+  e.preventDefault()
+  reader.wheel(dx)
+}, {passive:false})
 function follow(direction) {
   if (reader?.enlarged) return
   const button = find(direction > 0 ? '#ahead' : '#back')
@@ -263,7 +270,10 @@ function follow(direction) {
 }
 window.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning) return
-  if (e.key === 'Escape' && reader?.enlarged) reader.magnify()
+  if (reader?.enlarged) {
+    if (e.key === 'Escape') reader.magnify()
+    return
+  }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
     follow(e.key === 'ArrowRight' ? 1 : -1)
