@@ -69,18 +69,6 @@ function flight(scene,t,n) {
 // Keep the horse and the boy separate after the collision.
 const impact = 8.5
 
-// Prepare one background per idle interval. Dragging straight to a
-// drawing also works in browsers without idle callbacks.
-function warmRace(scan,poses,anchor) {
-  const order = [4,5,6,7,8,impact,9,10,11,12].sort((a,b) => Math.abs(a-anchor)-Math.abs(b-anchor))
-  function next() {
-    if (!scan.isConnected || !moving) return
-    racingPose(scan,poses,order.shift())
-    if (order.length) requestIdleCallback(next)
-  }
-  window.requestIdleCallback?.(next)
-}
-
 function racingPose(scan,poses,n) {
   if (poses.has(n)) return poses.get(n)
   if (n === impact) {

@@ -25,6 +25,7 @@ const passages = {
     3: [1120, flood, 2, [207,728],[832,725]],
     4: [1140, flood, 3, [832,725],[1444,725]],
     7: [1440, relay, 6, stepOff, 4, .21],
+    8: [1540, dive],
     9: [1430, crossGutter, 8, castOff],
     10: [1580, relay, 9, sweptAway, -39, -.13],
   },
@@ -100,8 +101,24 @@ function passageLayer(folio, scan, tiles, date, anchor) {
   folio.append(canvas)
   const w = scan.naturalWidth, h = scan.naturalHeight
   const poses = new Map()
-  if (date === '1905-10-15' && moving && !scan.src.startsWith('file:')) warmRace(scan,poses,anchor)
+  if (moving && !scan.src.startsWith('file:')) {
+    if (date === '1905-10-15') warm([4,5,6,7,8,impact,9,10,11,12],n => racingPose(scan,poses,n))
+    if (date === '1905-12-03') warm([5,6],n => poses.set(n,bank(scan,n)))
+  }
   let density, width, height
+
+  // Prepare one sky per idle interval, nearest the reader first.
+  // A drag can also request the same repair before its turn arrives.
+  function warm(order,prepare) {
+    order.sort((a,b) => Math.abs(a-anchor)-Math.abs(b-anchor))
+    function next() {
+      if (!scan.isConnected || !moving) return
+      const n = order.shift()
+      if (!poses.has(n)) prepare(n)
+      if (order.length) requestIdleCallback(next)
+    }
+    window.requestIdleCallback?.(next)
+  }
 
   function frame({left,top,pw,ph,scale}, dx=0, dy=0, underlay) {
     const x = (width-pw*scale)/2+dx, y = (height+12-ph*scale)/2+dy

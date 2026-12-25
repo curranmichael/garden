@@ -285,16 +285,18 @@ try {
               // A pair of separate prints can put its 9px gutter at center.
               const middle = ctx.getImageData(layer.width/2-20,layer.height/2,40,1).data
               if (!middle.some((v,k) => k%4 === 3 && v)) throw Error(dreams[n].title+' blank at '+end)
-              // Holding, reversing and returning to the same point must
-              // restore the same ink and paper under the moving figures.
-              if (n === 1 && ['5','9','10'].includes(end)) {
-                const row = () => ctx.getImageData(0,layer.height/2,layer.width,1).data
-                const ink = row()
-                reader.drag(dir*distance*.33)
-                if (row().every((v,k) => v === ink[k])) throw Error('frozen flight at '+end)
-                reader.drag(dir*distance*.54)
-                if (row().some((v,k) => v !== ink[k])) throw Error('unstable paper at '+end)
+              // Chrome can switch rasterizers after the first two reads.
+              // Compare two visits after that switch, including the legs.
+              const sample = fraction => {
+                reader.drag(dir*distance*fraction)
+                return [.5,.65].flatMap(y => [...ctx.getImageData(0,layer.height*y,layer.width,1).data])
               }
+              const earlier = sample(.29)
+              const held = sample(.54)
+              const label = dreams[n].title+' to '+end
+              if (held.every((v,k) => v === earlier[k])) throw Error('frozen '+label)
+              sample(.29)
+              if (sample(.54).some((v,k) => v !== held[k])) throw Error('unstable paper in '+label)
             }
             setMotion(false)
             if (!layer.hidden || reader.animate) throw Error('pause at '+end)
@@ -303,7 +305,7 @@ try {
       }
       return {count,animated}
     })
-    assert.deepEqual(checked,{count:120,animated:62})
+    assert.deepEqual(checked,{count:120,animated:63})
   }
   assert.deepEqual(errors, [])
   console.log('Passed 10 scans, 120 panels with visible neighbors, animated pairs both ways on desktop and phone, zoom, motion and navigation.')

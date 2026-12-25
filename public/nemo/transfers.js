@@ -284,8 +284,10 @@ function roofRun(scan,n) {
   const patch = backing(mask,first ? [5,1210,515,344] : [529,1233,316,337],c => {
     c.drawImage(scan,0,0)
     if (first) {
-      for (let x=154;x<519;x+=123) c.drawImage(scan,405,1209,110,141,x,1224,124,177)
-      for (let y=1224;y<1395;y+=29) c.drawImage(scan,19,1212,170,22,5,y,156,30)
+      for (let x=146;x<519;x+=34) for (let y=1224;y<1395;y+=34)
+        c.drawImage(scan,405+(x+y)%73,1212+(3*x+y)%91,34,34,x,y,35,35)
+      for (let x=5;x<146;x+=24) for (let y=1221;y<1395;y+=19)
+        c.drawImage(scan,Math.min(115,x+4+(x+y)%9),1214+y%7,24,19,x,y,25,20)
       for (let x=16;x<518;x+=59) c.drawImage(scan,357,1394,43,65,x,1395,59,76)
       c.drawImage(scan,0,1483,145,87,32,1452,248,118)
       c.drawImage(scan,288,1500,169,66,272,1470,184,88)
@@ -382,8 +384,11 @@ function spill(scan,n) {
   if (first) mask.addPath(new Path2D('M54 1729H108V1610H512V1999H128V1905H96V1800H54Z'))
   else mask.addPath(new Path2D('M528 1615H735L774 1833H527Z M892 1701L1071 1764'))
   const patch = backing(mask,first ? [5,1611,510,398] : [527,1613,544,327],c => {
-    for (let x=first ? 5 : 527;x<(first ? 515 : 1071);x+=74)
-      for (let y=1610-x%79;y<2008;y+=81) c.drawImage(scan,first ? 65 : 1318,first ? 1620 : 1617,first ? 37 : 74,first ? 85 : 81,x,y,74,81)
+    // Stagger the source as well as the seams so the same ink flecks
+    // don't form rows across the space vacated by the reindeer.
+    for (let x=first ? 5 : 527;x<(first ? 515 : 1071);x+=37)
+      for (let y=1610-x%39;y<2008;y+=41)
+        c.drawImage(scan,first ? 65 : 1318, (first ? 1620 : 1617)+(x+3*y)%39,37,41,x,y,37,41)
     if (!first) {
       c.clip(new Path2D('M525 1916L709 1914V1945H525Z'))
       c.drawImage(scan,521,1920,153,30,524,1914,190,34)
@@ -443,5 +448,58 @@ function procession({ctx,scan,frame,a,b,height},t) {
   if (!u) return
   ctx.translate(x-465*(1-u),-y+62*(1-u))
   ctx.clip(new Path2D('M16 1043Q24 1094 59 1103Q48 1034 92 981Q65 1047 115 1099Q117 1048 167 1013Q126 1065 154 1112Q181 1063 161 1043Q199 1072 188 1126Q284 1090 255 1037Q301 1078 230 1136L245 1155L253 1195Q290 1217 305 1263L350 1262Q395 1225 404 1298L454 1337V1386Q483 1436 407 1459L279 1476L16 1403Z'))
+  ctx.drawImage(scan,0,0)
+}
+
+// Follow the whale below the surface. The two poses are already
+// separated for the movements on either side of the dive.
+function dive({ctx,scan,poses,frame,a,b},t) {
+  if (!t || t === 1) return frame(t ? b : a)
+  if (!poses.has(7)) poses.set(7,stepOff(scan,7))
+  if (!poses.has(8)) poses.set(8,castOff(scan,8))
+  const u = ramp(t,.05,.95)
+  const tile = between(a,b,u)
+  frame(tile)
+  ctx.translate(tile.left,tile.top)
+  ctx.scale(tile.pw/a.pw,tile.ph/a.ph)
+  const w = a.pw, h = a.ph
+  const surface = h*(.99-1.13*ramp(t,.1,.9))
+  for (const source of [a,b]) {
+    if (source === b && surface >= 448) continue
+    ctx.save()
+    if (source === b) {
+      ctx.beginPath()
+      ctx.moveTo(0,surface)
+      ctx.bezierCurveTo(w*.48,surface-89,w*.71,surface+87,w,surface-25)
+      ctx.lineTo(w,h)
+      ctx.lineTo(0,h)
+      ctx.closePath()
+      // Keep both the caption and the whale's warning whole as they enter.
+      ctx.rect(0,447,w,h-447)
+      if (surface < 385) ctx.roundRect(450,241,94,108,14)
+      ctx.clip()
+    }
+    ctx.scale(w/source.pw,h/source.ph)
+    ctx.translate(-source.left,-source.top)
+    ctx.drawImage(scan,0,0)
+    poses.get(source === a ? 7 : 8).patch(ctx)
+    ctx.restore()
+  }
+  // The two balloons above water remain legible until the crest passes.
+  if (surface > 4 && surface < 203) {
+    ctx.save()
+    const talk = new Path2D('M153 29Q153 9 165 9H337Q348 9 348 30V65L392 60L347 72Q345 83 329 83H166Q153 83 153 72Z')
+    if (surface > 72) talk.addPath(new Path2D('M35 107Q34 92 51 92H90Q99 92 99 105L98 157L92 147H43Q35 147 35 135Z'))
+    ctx.clip(talk)
+    ctx.drawImage(scan,-a.left,-a.top)
+    ctx.restore()
+  }
+  const wet = u > .47, pose = poses.get(wet ? 8 : 7)
+  const wave = Math.sin(Math.PI*u)
+  ctx.translate(mix(1384-a.left,(274-b.left)*w/b.pw,u),mix(1176-a.top,(1660-b.top)*h/b.ph,u)+41*wave)
+  ctx.rotate((wet ? .31 : -.38)*wave)
+  if (wet) ctx.scale(w/b.pw,h/b.ph)
+  ctx.translate(wet ? -274 : -1384,wet ? -1660 : -1176)
+  ctx.clip(pose.path)
   ctx.drawImage(scan,0,0)
 }
