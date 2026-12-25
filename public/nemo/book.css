@@ -330,11 +330,11 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav button { font-size: clamp(15px, min(4.55vw, 2.25vh), 26px); padding: .36em 0 }
   .byline { font-size: min(4.5vw,2.3vh) }
 }
-@media (max-width: 890px) {
+@media (max-width: 940px) {
   #marks { display: none }
   #progress { display: block; min-width: 82px; text-align: center; font-size: 17px }
 }
-@media (max-width: 600px), (max-height: 640px) and (orientation:landscape) {
+@media (max-width: 630px), (max-height: 640px) and (orientation:landscape) {
   #steps { gap: 0 }
   #steps span { display: none }
   #steps :is(#ahead,#back) { width: 48px }

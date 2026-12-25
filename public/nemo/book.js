@@ -4,7 +4,7 @@ const about = find('#about')
 const stage = find('#stage')
 const zoom = find('#zoom')
 const ink = find('#ink')
-const film = inkTheater(ink, stage)
+const film = inkTheater(ink, stage, schedule)
 const turn = find('#turn')
 const prev = find('#previous')
 const motion = find('#motion')
@@ -72,7 +72,17 @@ function flip(front, reverse, pull) {
   })
 }
 
-let reader, page
+// Move the camera before sampling the visible paper, even on a match cut.
+// When motion is paused and the camera is at rest, no frames are requested.
+let reader, page, pending
+function schedule() {
+  pending ??= requestAnimationFrame(now => {
+    pending = null
+    reader?.animate?.(now)
+    if (!ink.hidden) film.draw(now)
+    if (reader?.animate || !ink.hidden) schedule()
+  })
+}
 
 function menu() {
   return `<p class="byline"><i>by</i> Winsor McCay</p>

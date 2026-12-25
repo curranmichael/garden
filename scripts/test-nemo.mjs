@@ -111,6 +111,17 @@ try {
   await page.tap('#contents')
   await nav.first().waitFor()
 
+  await page.goto(url + '?comic=5&panel=9')
+  await spread(5, 9)
+  await page.tap('#zoom')
+  const herd = await scan.boundingBox()
+  const viewport = await page.locator('.print').boundingBox()
+  const hooves = herd.y + herd.height*.91
+  assert.ok(hooves > viewport.y && hooves < viewport.y + viewport.height,
+    'zoom follows the zebras near the bottom of the sheet')
+  await page.tap('#contents')
+  await nav.first().waitFor()
+
   await page.setViewportSize({width: 1366, height: 768})
   await page.tap('#motion')
   assert.equal(await page.getAttribute('#motion', 'aria-pressed'), 'true')
@@ -182,6 +193,12 @@ try {
   await spread(8, 13)
   assert.deepEqual(await drag(605, 245), both)
   await page.mouse.up()
+  assert.ok(await bed.evaluate(async print => {
+    await new Promise(requestAnimationFrame)
+    const ink = print.querySelector('#ink')
+    const a = print.getBoundingClientRect(), b = ink.getBoundingClientRect()
+    return ink.hidden || ['x','y','width','height'].every(key => Math.abs(a[key]-b[key]) < 1)
+  }), 'the ink follows the camera on the same frame')
   await page.click('#motion')
   assert.deepEqual(await bed.boundingBox(), start, 'pause completes the return to the first pair')
   await page.click('#ahead')

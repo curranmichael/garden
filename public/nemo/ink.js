@@ -1,6 +1,6 @@
 // Paper cutouts, measured in pixels of the original newspaper scan.
 // The untouched sheet stays under the canvas. Pausing uncovers the original.
-function inkTheater(canvas, surface) {
+function inkTheater(canvas, surface, schedule) {
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false })
   if (!gl) return
 
@@ -263,7 +263,7 @@ function inkTheater(canvas, surface) {
   }
 
   let picture, view, w, h, lastView
-  let scenes = [], frame, time = 0, last = 0
+  let scenes = [], time = 0, last = 0
   let x = 0, y = 0, aimX = 0, aimY = 0
   surface.addEventListener('pointermove', e => {
     aimX = 2 * e.clientX / innerWidth - 1
@@ -366,13 +366,6 @@ function inkTheater(canvas, surface) {
   }
 
   function draw(now) {
-    frame = requestAnimationFrame(draw)
-    if (now-last < 16) return
-    const dt = Math.min(.05, (now-last)*.001)
-    last = now
-    time += dt
-    x += (aimX-x)*dt*7
-    y += (aimY-y)*dt*7
     // The texture stays in original coordinates. Only draw the part on
     // screen, even when a single panel has been enlarged four times.
     const box = view.getBoundingClientRect()
@@ -380,8 +373,15 @@ function inkTheater(canvas, surface) {
     if (!box.width || !box.height) return
     const u = (box.x-sheet.x)*w/sheet.width, v = (box.y-sheet.y)*h/sheet.height
     const width = box.width*w/sheet.width, height = box.height*h/sheet.height
+    const css = `left:${100*u/w}%;top:${100*v/h}%;width:${100*width/w}%;height:${100*height/h}%`
+    if (lastView === css && now-last < 16) return
+    if (lastView !== css) canvas.style.cssText = lastView = css
+    const dt = Math.min(.05, (now-last)*.001)
+    last = now
+    time += dt
+    x += (aimX-x)*dt*7
+    y += (aimY-y)*dt*7
     const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(box.width*box.height)))
-    // Reuse the drawing buffer through small changes during a guided pan.
     const bufferSize = n => Math.round(n*density)
     const cw = bufferSize(box.width), ch = bufferSize(box.height)
     if (canvas.width !== cw || canvas.height !== ch) {
@@ -389,8 +389,6 @@ function inkTheater(canvas, surface) {
       canvas.height = ch
       gl.viewport(0,0,cw,ch)
     }
-    const css = `left:${100*u/w}%;top:${100*v/h}%;width:${100*width/w}%;height:${100*height/h}%`
-    if (lastView !== css) canvas.style.cssText = lastView = css
     gl.uniform4f(windowRect,u,v,width,height)
     gl.uniform4f(panel,u,v,u+width,v+height)
     gl.uniform1i(stopIndex,-1)
@@ -421,7 +419,6 @@ function inkTheater(canvas, surface) {
   }
 
   function hide() {
-    cancelAnimationFrame(frame)
     canvas.hidden = true
   }
   function show() {
@@ -429,10 +426,10 @@ function inkTheater(canvas, surface) {
     if (!scenes.length || gl.isContextLost()) return
     canvas.hidden = false
     last = 0
-    draw(performance.now())
+    schedule()
   }
   canvas.onwebglcontextlost = hide
-  return { mount, focus, show, hide }
+  return { mount, focus, draw, show, hide }
 }
 
 // The last parameter sets the parallax depth. Layers closer to the reader

@@ -161,7 +161,7 @@ function compose(page, anchor, opening = false) {
   const ranges = groups[date][narrow ? 'narrow' : 'wide']
   const count = ranges.length
   let step = ranges.findIndex(([,last]) => last >= anchor)
-  let enlarged = false, animation, route, closeUp
+  let enlarged = false, animate, route, closeUp
   print.classList.remove('zoomed')
   picture.style.width = w + 'px'
   const shades = picture.querySelectorAll('.focus path')
@@ -191,7 +191,7 @@ function compose(page, anchor, opening = false) {
     if (scrollable) print.scrollTo(x,y)
   }
   function settle() {
-    cancelAnimationFrame(animation)
+    animate = null
     route = null
     if (!page.inert) film?.focus(...ranges[step])
     shades[0].setAttribute('d',frames[step].path)
@@ -203,15 +203,13 @@ function compose(page, anchor, opening = false) {
     }
   }
   function tween(ms, render, delay = 0) {
-    cancelAnimationFrame(animation)
     if (!moving || !ms) return settle()
     const start = performance.now()+delay
-    function tick(t) {
+    animate = t => {
       if (t >= start+ms) return settle()
       if (t > start) render((t-start)/ms)
-      animation = requestAnimationFrame(tick)
     }
-    animation = requestAnimationFrame(tick)
+    schedule()
   }
   settle()
   // This one title is lettered across five panels. Show the unbroken
@@ -237,7 +235,7 @@ function compose(page, anchor, opening = false) {
   }
 
   function connect(i) {
-    cancelAnimationFrame(animation)
+    animate = null
     if (route && [route.from,route.to].includes(i) && [route.from,route.to].includes(step)) return
     const from = Math.min(step,i), to = Math.max(step,i)
     const next = ranges[to][0]
@@ -256,7 +254,11 @@ function compose(page, anchor, opening = false) {
   }
   function drag(dx) {
     const next = step + Math.sign(dx)
-    if (enlarged || !moving || !ranges[next]) return false
+    if (enlarged || !moving) return false
+    if (!ranges[next]) {
+      if (route) settle()
+      return false
+    }
     connect(next)
     const fraction = clamp(Math.abs(dx)/Math.min(490,width*.74),0,1)
     seek(dx > 0 ? fraction : 1-fraction)
@@ -307,9 +309,10 @@ function compose(page, anchor, opening = false) {
     enlarged = !enlarged
     const f = frames[step]
     if (enlarged) {
+      const [l,t,r,b] = aperture(date,...ranges[step])
       closeUp = { width, height, scale:Math.max(f.scale*1.65, Math.min(1650,width*3.4)/w),
-        cx:point ? (point.clientX-image.x)/scale : f.cx,
-        cy:point ? (point.clientY-image.y)/scale : f.cy }
+        cx:point ? (point.clientX-image.x)/scale : w*(l+r)/200,
+        cy:point ? (point.clientY-image.y)/scale : h*(t+b)/200 }
     } else {
       print.classList.remove('zoomed')
       print.scrollTo(0,0)
@@ -326,5 +329,5 @@ function compose(page, anchor, opening = false) {
     update()
   }
   return { mount, magnify, settle, drag, moveBy: n => move(step+n), get range() { return ranges[step] },
-    get position() { return anchor }, get enlarged() { return enlarged } }
+    get animate() { return animate }, get position() { return anchor }, get enlarged() { return enlarged } }
 }
