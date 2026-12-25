@@ -282,8 +282,9 @@ try {
             if (layer.hidden || layer.style.opacity !== '1') throw Error(dreams[n].title+' to '+end)
             if (!reader.scan.src.startsWith('file:')) {
               const ctx = layer.getContext('2d')
-              const pixel = ctx.getImageData(layer.width/2,layer.height/2,1,1)
-              if (!pixel.data[3]) throw Error(dreams[n].title+' blank at '+end)
+              // A pair of separate prints can put its 9px gutter at center.
+              const middle = ctx.getImageData(layer.width/2-20,layer.height/2,40,1).data
+              if (!middle.some((v,k) => k%4 === 3 && v)) throw Error(dreams[n].title+' blank at '+end)
               // Holding, reversing and returning to the same point must
               // restore the same ink and paper under the moving figures.
               if (n === 1 && ['5','9','10'].includes(end)) {
@@ -302,7 +303,7 @@ try {
       }
       return {count,animated}
     })
-    assert.deepEqual(checked,{count:120,animated:51})
+    assert.deepEqual(checked,{count:120,animated:62})
   }
   assert.deepEqual(errors, [])
   console.log('Passed 10 scans, 120 panels with visible neighbors, animated pairs both ways on desktop and phone, zoom, motion and navigation.')

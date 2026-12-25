@@ -15,18 +15,24 @@ const passages = {
   '1905-10-22': {
     3: [1160, sinkBed, 2, [237,772],[816,770]],
     4: [900, sinkBed, 3, [816,770],[1390,770]],
+    8: [1560, relay, 7, forestWalk, 10, .063, 5],
     9: [1540, openSheet, [0,35,100,100]],
     10: [1380, turnCap],
+    11: [1390, relay, 10, tipCap, 34, -.43, 1, .43],
   },
   '1905-11-05': {
     // Keep the two bedposts still as the bedroom fills with water.
     3: [1120, flood, 2, [207,728],[832,725]],
     4: [1140, flood, 3, [832,725],[1444,725]],
+    7: [1440, relay, 6, stepOff, 4, .21],
     9: [1430, crossGutter, 8, castOff],
+    10: [1580, relay, 9, sweptAway, -39, -.13],
   },
   '1905-12-03': {
     3: [1270, liftBed, 2],
     4: [1430, liftBed, 3],
+    6: [1630, relay, 5, bank, 14, .18, 1, -.72],
+    7: [1460, orbit],
     9: [1650, openSheet, [0,33.71,100,82.16]],
     13: [1390, crossGutter, 12, escapeMoon],
   },
@@ -37,11 +43,13 @@ const passages = {
     9: [1280, banners],
   },
   '1906-07-22': {
+    3: [1620, procession],
     4: [1260, openEyes],
     5: [1320, openJaw],
     6: [1060, wakeInside],
   },
   '1906-08-12': {
+    3: [1620, crossGutter, 2, firstLeaf],
     4: [1410, climb],
     5: [1320, unfurl],
     6: [1270, openSheet, [0,59.3,100,100,'M0 59.3H100V80.7H76.53V100H0Z']],
@@ -59,6 +67,7 @@ const passages = {
     14: [1070, openSheet, [40,49.7,79.08,100]],
   },
   '1905-12-17': {
+    4: [1450, crossGutter, 3, snowshoe],
     6: [1450, iceFloe],
     9: [1390, city],
     // Nemo's head turns from one group of toys to the next.
@@ -71,6 +80,8 @@ const passages = {
     7: [1250, chimney],
     // Match the fist on the reins, then the bar of the weather vane.
     8: [720, register, [1481,922],[246,1327]],
+    9: [1570, crossGutter, 8, roofRun],
+    11: [1630, spillOver],
     12: [1330, reins],
     13: [1250, swing],
     14: [690, register, [1112,2304],[1502,2335]],
@@ -195,8 +206,8 @@ function crossGutter(scene,t,n,prepare) {
   ctx.clip(pose.path,'evenodd')
   ctx.drawImage(scan,0,0)
   ctx.restore()
-  if (start.balloon) {
-    ctx.clip(start.balloon)
+  if (start.foreground) {
+    ctx.clip(start.foreground)
     ctx.drawImage(scan,0,0)
   }
 }
@@ -212,7 +223,7 @@ function tumble(scan,n) {
   const balloon = n === 10 && new Path2D('M322 2217L304 2211L323 2210Q319 2172 350 2178L390 2178Q421 2183 418 2215L415 2270Q413 2295 389 2294L347 2294Q320 2290 322 2260Z')
   const box = [[14,1988,405,326],[445,1988,405,326],[878,1988,405,326]][n-10]
   const sample = [[177,2250,48,37],[640,2024,44,55],[917,2040,58,94]][n-10]
-  return {x,y,lift,turn,tuck,path,balloon,size:1,patch:patchPaper(scan,path,box,sample)}
+  return {x,y,lift,turn,tuck,path,foreground:balloon,size:1,patch:patchPaper(scan,path,box,sample)}
 }
 
 // Reunite the pictures on their original sheet, then follow the next one.
@@ -413,10 +424,10 @@ function openEyes(scene,t) {
 // feeding more post and shadow out from under the bed. The notches in
 // the moving edge leave McCay's hand lettering in place.
 function growBed({ctx,scan,frame,a,b},t,n) {
-  const [l,r,post,rail,rise,ceiling,notch,lower] = [
-    [32,330,317,373,33,211,330,211],
-    [378,684,673,340,43,107,531,164],
-    [714,1026,1010,297,28,85,900,186],
+  const [l,r,post,rail,rise,ceiling,edge] = [
+    [32,330,317,373,33,211,''],
+    [378,684,673,340,43,107,'H535V143L539 148H559V164'],
+    [714,1026,1010,297,28,85,'H916V129L902 135L916 142V179L926 186'],
   ][n-1]
   const at = .67
   const dy = rise*ramp(t,.04,at)
@@ -424,8 +435,18 @@ function growBed({ctx,scan,frame,a,b},t,n) {
   if (t >= at || !dy) return
   const foot = 405
   ctx.drawImage(scan,l,rail,post-l,foot-rail,l,rail-dy-1,post-l,foot-rail+1+dy)
-  ctx.clip(new Path2D(`M${l} ${ceiling}H${notch}V${lower}H${r}V290H${post}V${rail}H${l}Z`))
+  ctx.clip(new Path2D(`M${l} ${ceiling}${edge}H${r}V290H${post}V${rail}H${l}Z`))
   ctx.drawImage(scan,l,ceiling+dy,r-l,rail-ceiling-dy,l,ceiling,r-l,rail-ceiling-dy)
+  if (n === 2) {
+    // Nemo leans back from his balloon as the mattress lifts.
+    ctx.beginPath()
+    ctx.rect(469,107,102,99)
+    ctx.clip()
+    const lean = dy*.0045
+    ctx.transform(1,0,lean,1,-(206+dy)*lean,-dy)
+    ctx.clip(new Path2D('M463 106H534V147H553V166H570V258H463Z'))
+    ctx.drawImage(scan,0,0)
+  }
 }
 
 // Plant the first walking leg just behind the slippers.

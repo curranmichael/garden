@@ -28,26 +28,12 @@ function flight(scene,t,n) {
   if (!u || u === 1) return frame(u ? b : a)
   const fall = n === 9
   const wide = Math.min(1+.035*beat,height/Math.max(a.height,b.height))
-  // When the boy comes free, put the two different-size pictures
-  // side by side at the same print scale. Keep both captions visible.
-  const open = ramp(t,.04,.34), close = ramp(t,.66,.96)
-  const fit = Math.min((width-24)/(a.pw+b.pw),height/Math.max(a.ph,b.ph))
-  const sa = mix(a.scale,fit,open), sb = mix(fit,b.scale,close)
-  const span = (a.pw*sa+b.pw*sb)/2+9
-  const left = -mix((b.pw*sb+9)*open/2,span,close)
-  const [from,to] = [a,b].map((tile,i) => {
-    const index = n+i
-    const pose = racingPose(scan,poses,index)
-    const scale = fall ? (i ? sb : sa) : tile.scale*wide
-    const dx = fall ? left+i*span : 0
+  const pair = [n,n+1].map(i => racingPose(scan,poses,i))
+  const [from,to] = fall ? pairedFrames(scene,t,pair,false) : [a,b].map((tile,i) => {
+    const pose = pair[i], scale = tile.scale*wide
     ctx.save()
-    if (fall || !i) {
-      if (fall) ctx.globalAlpha = i ? open : 1-close
-      frame({...tile,scale},dx)
-      // Replace the ink at the opacity of the paper. Applying that fade
-      // twice would leave a second Nemo in the dimmer picture.
-      ctx.globalCompositeOperation = 'source-atop'
-      ctx.globalAlpha = 1
+    if (!i) {
+      frame({...tile,scale})
       pose.patch(ctx)
     } else {
       // Roll the new sky across the old one. Change the caption
@@ -67,7 +53,7 @@ function flight(scene,t,n) {
       frame({...tile,scale},0,0,pose.patch)
     }
     ctx.restore()
-    return {...pose,scale,cx:dx+(pose.x-tile.left-tile.pw/2)*scale,cy:(pose.y-tile.top-tile.ph/2)*scale}
+    return {...pose,scale,cx:(pose.x-tile.left-tile.pw/2)*scale,cy:(pose.y-tile.top-tile.ph/2)*scale}
   })
   const pose = u < .5 ? from : to
   const scale = mix(from.scale*from.size,to.scale*to.size,u)/pose.size
