@@ -197,6 +197,19 @@ try {
   await spread(8, 13)
   await page.goto(url + '?compare&layout=rows&comic=8&panel=13')
   await spread(8, 13)
+  await page.mouse.move(180,320)
+  await page.mouse.wheel(160,0)
+  await page.waitForFunction(() => reader.position === 14)
+  await spread(8,14)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto(url + '?comic=8')
+  await page.waitForSelector('.print.current')
+  await page.mouse.move(256,320)
+  await page.mouse.down()
+  await page.mouse.move(120,320,{steps:4})
+  await page.mouse.up()
+  await resting()
+  await spread(8,2)
 
   // Every original panel must be reachable in order. On a phone even
   // the widest picture leaves a visible, tappable edge on both sides.

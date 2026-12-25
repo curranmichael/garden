@@ -380,9 +380,15 @@ function inkTheater(canvas, surface, schedule) {
     if (!box.width || !box.height) return
     const u = (box.x-sheet.x)*w/sheet.width, v = (box.y-sheet.y)*h/sheet.height
     const width = box.width*w/sheet.width, height = box.height*h/sheet.height
-    const css = `left:${100*u/w}%;top:${100*v/h}%;width:${100*width/w}%;height:${100*height/h}%`
-    if (lastView === css && now-last < 16) return
-    if (lastView !== css) canvas.style.cssText = lastView = css
+    const crop = [u,v,width,height]
+    const same = lastView && crop.every((n,i) => Math.abs(n-lastView[i]) < .001)
+    if (same && now-last < 16) return
+    if (!same) {
+      lastView = crop
+      Object.assign(canvas.style, {
+        left:100*u/w+'%', top:100*v/h+'%', width:100*width/w+'%', height:100*height/h+'%',
+      })
+    }
     const dt = Math.min(.05, (now-last)*.001)
     last = now
     time += dt

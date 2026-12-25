@@ -85,7 +85,8 @@ function compose(page, anchor) {
   })
   const count = tiles.length
   const marks = find('#marks'), back = find('#back'), ahead = find('#ahead')
-  let step = anchor-1, active, offset, grab, animate, width, height, wheelTimer
+  let step = anchor-1, active, offset, grab, animate, width, height
+  let wheelTimer, wheelDistance = 0, opening
   let enlarged = false, zoomLevel = 1, finishZoom
 
   function size(tile, z = 1) {
@@ -134,7 +135,7 @@ function compose(page, anchor) {
     }
   }
 
-  function show(x, opening = 0) {
+  function show(x, intro = 0) {
     offset = x
     let nearest = 0
     for (let i=1;i<count;i++) {
@@ -146,12 +147,12 @@ function compose(page, anchor) {
     const part = lead === side ? 0 : Math.abs((x-lead.center)/(side.center-lead.center))
     const at = nearest + direction*part
     const maxHeight = mix(lead.height,side.height,smooth(part))
-    const scale = opening ? mix(1,width*.87/(tiles[4].center+tiles[4].width/2),opening) : 1
+    const scale = intro ? mix(1,Math.min(1,width*.87/(tiles[4].center+tiles[4].width/2)),intro) : 1
     let edge = 0
     for (const [i,tile] of tiles.entries()) {
       const distance = Math.abs(at-i)
       const focus = smooth(Math.max(0,1-distance))
-      const title = tile.join === 'title' ? opening : 0
+      const title = tile.join === 'title' ? intro : 0
       const opacity = .32+.31*clamp(2-distance,0,1)+.37*focus
       const factor = tile.join ? 1 : .85+.15*focus
       tile.factor = factor*Math.min(1,maxHeight/tile.height)*scale
@@ -176,6 +177,8 @@ function compose(page, anchor) {
 
   function settle() {
     clearTimeout(wheelTimer)
+    wheelDistance = 0
+    opening = false
     animate = grab = null
     show(tiles[step].center)
     if (finishZoom) {
@@ -211,20 +214,24 @@ function compose(page, anchor) {
 
   function move(i) {
     if (i < 0 || i >= count || turning || enlarged) return
-    if (finishZoom) settle()
+    if (finishZoom || opening) settle()
     clearTimeout(wheelTimer)
+    wheelDistance = 0
     grab = null
     const start = offset, end = tiles[i].center
     const link = sequences[date][Math.max(i,step)+1] || 'pan'
     const ms = i === step ? 260 : Math.abs(i-step) > 1 ? 660 : duration[link]
+    // Let a fall gather speed and a climb slow down near the top.
+    const bias = Math.sign(i-step)*({fall:-.55, collapse:-.4, rise:.45, flight:.3}[link] || 0)
     step = i
     update()
-    tween(ms*Math.min(1,Math.abs(end-start)/Math.min(width*.45,tiles[i].width)),t => show(mix(start,end,t)))
+    const remaining = Math.min(1,Math.abs(end-start)/Math.min(width*.45,tiles[i].width))
+    tween(ms*remaining,t => show(mix(start,end,t+bias*t*(1-t))))
   }
 
   function drag(dx) {
     if (enlarged || !moving || turning) return false
-    if (finishZoom) settle()
+    if (finishZoom || opening) settle()
     if (grab == null && ((dx < 0 && !step) || (dx > 0 && step === count-1))) return false
     clearTimeout(wheelTimer)
     animate = null
@@ -285,7 +292,7 @@ function compose(page, anchor) {
     if (opening) tween(900,t => show(mix(tiles[2].center,tiles[0].center,t),1-t),1000)
   }
   layout()
-  const opening = moving && date === '1908-07-26' && !step
+  opening = moving && date === '1908-07-26' && !step
   if (opening) show(tiles[2].center,1)
 
   return {
@@ -296,9 +303,15 @@ function compose(page, anchor) {
       else move(i)
     },
     wheel(dx) {
-      if (!moving || enlarged || turning) return
-      grab = offset
-      if (drag(dx)) wheelTimer = setTimeout(()=>move(active),110)
+      if (enlarged || turning) return
+      if (opening || finishZoom) settle()
+      clearTimeout(wheelTimer)
+      wheelDistance += dx
+      if (moving) drag(wheelDistance)
+      wheelTimer = setTimeout(() => {
+        const direction = Math.abs(wheelDistance) > 36 ? Math.sign(wheelDistance) : 0
+        release(tiles[step+direction] ? direction : 0)
+      },110)
     },
     resize() {
       settle()
