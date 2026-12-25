@@ -9,6 +9,8 @@
   <link rel="icon" href="nemo/moon.webp">
   <link rel="stylesheet" href="nemo/book.css">
   <script defer src="nemo/panels.js"></script>
+  <script defer src="nemo/cutouts.js"></script>
+  <script defer src="nemo/ink.js"></script>
   <script defer src="nemo/starlight.js"></script>
   <script defer src="nemo/book.js"></script>
 </head>
@@ -93,25 +95,38 @@
     <button class="round close" aria-label="Close book details"><svg><use href="#close"/></svg></button>
     <h2 id="aboutTitle">Little Nemo<br>in Slumberland</h2>
     <p>Ten dreams from the Sunday pages of Winsor McCay, first printed in the <i>New York Herald</i> between 1905 and 1908.</p>
-    <p>The words in each dream come from the original strip. The chapter titles and pop-up pictures are new. Choose <i>Read the comic</i> to see McCay’s original drawings and lettering.</p>
+    <p>The chapter titles and pop-up pictures are new. Choose <i>Enter the comic</i> to see McCay’s own drawings and words. Tap a panel for a closer look. Pause to see the page just as he drew it.</p>
     <p>Slide a finger across the sky to make the pictures move. Tap the stars, or turn a corner to find the next dream.</p>
     <p class="greeting">Merry Christmas!</p>
   </dialog>
   <dialog id="reader" aria-labelledby="readerTitle">
+    <div id="backdrop" aria-hidden="true"></div>
     <div class="tools">
-      <span id="readerTitle"></span>
+      <span id="readerTitle" tabindex="-1" autofocus></span>
+      <span id="readerDate"></span>
+      <button id="life" class="round" aria-label="Animate drawings" aria-pressed="true" title="Animate drawings">
+        <svg viewBox="0 0 24 24">
+          <path class="on" fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>
+          <path class="off" fill="currentColor" d="m7 5 12 7-12 7z"/>
+        </svg>
+      </button>
       <button id="zoomOut" class="round" aria-label="Zoom out">−</button>
       <button id="zoomIn" class="round" aria-label="Zoom in">+</button>
       <button class="round close" aria-label="Close comic"><svg><use href="#close"/></svg></button>
     </div>
     <div id="viewport">
       <p id="status" role="status"></p>
-      <div id="panel"><img id="print" alt="" draggable="false"></div>
+      <span id="hint" hidden>Tap a panel to step inside</span>
+      <div id="panel">
+        <img id="print" alt="" draggable="false">
+        <canvas id="ink" aria-hidden="true" hidden></canvas>
+      </div>
     </div>
     <div class="tools">
       <button class="round" id="back" aria-label="Previous panel"><svg><use href="#arrow"/></svg></button>
       <span id="count" aria-live="polite"></span>
-      <button id="view"></button>
+      <button id="view" class="action">Read from start</button>
+      <button id="highlights">Full page</button>
       <button class="round" id="forward" aria-label="Next panel"><svg><use href="#arrow"/></svg></button>
     </div>
   </dialog>

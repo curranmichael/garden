@@ -95,7 +95,7 @@ function lettering(i) {
     <p class="number">${icon('spark')} Dream ${numerals[i]} ${icon('spark')}</p>
     <h2>${title}</h2>
     <blockquote>“${words}”</blockquote>
-    <button class="action read">${icon('book')} Read the comic</button>
+    <button class="action read">${icon('book')} Enter the comic</button>
     <p class="date">${dateLabel(date)}</p>
   </div>`
 }
@@ -156,6 +156,7 @@ function flip(front, reverse, pull) {
 async function go(i, pull) {
   if (turning || i < 0 || i >= dreams.length || i === current) return
   turning = true
+  const curl = moving && !reader.open
   const old = pages.firstElementChild
   const next = makePage(i)
   const reverse = i < current && !(current === dreams.length - 1 && !i)
@@ -166,9 +167,9 @@ async function go(i, pull) {
   turn.classList.add('turning')
   if (audible) { rustle.currentTime = 0; rustle.play().catch(() => {}) }
   pages.append(next)
-  if (moving) old.prepend(stars.snapshot())
+  if (curl) old.prepend(stars.snapshot())
   next.prepend(sky)
-  if (moving) await flip(reverse ? next : old, reverse, pull)
+  if (curl) await flip(reverse ? next : old, reverse, pull)
   old.remove()
   next.inert = false
   current = i
@@ -254,33 +255,67 @@ motion.onclick = () => setMotion(!moving)
 const printImage = find('#print')
 const viewport = find('#viewport')
 const panel = find('#panel')
+const life = find('#life')
+const highlights = find('#highlights')
+const film = inkTheater(find('#ink'), viewport)
+let animated = moving
 const view = find('#view')
 const back = find('#back')
 const forward = find('#forward')
-let stop = 0, whole = false, zoom = 1
+// Each opening keeps adjacent panels together in McCay's original layout.
+// The second crop, where present, is for tall, narrow phone screens.
+const sequences = {
+  somnus: [[0,50.2,100,83.3],[0,50.2,50.3,83.3]],
+  mushrooms: [[0,34.9,100,100],[50.5,34.9,100,100]],
+  sea: [[0,38,100,79.2],[0,38,33.2,79.2]],
+  luna: [[0,33.6,100,82.2],[15.6,35.7,83.6,77.6]],
+  guard: [[0,50,100,99.8],[0,16,100,99.8]],
+  dragon: [[0,39.5,100,99.6],[0,17.8,100,99.6]],
+  garden: [[0,20.1,100,99.7],[0,20.1,33.8,99.7]],
+  walking: [[0,49.8,99.7,99.7],[20.2,49.8,59.7,99.7]],
+  icicle: [[0,31.9,99.6,84.6],[49.5,31.9,99.6,84.6]],
+  sleigh: [[0,48.7,99.5,83.5],[0,15.8,99.5,99.9]],
+}
+let stop = 0, mode = 'scene', zoom = 1
+let shownHint = false
 function framePanel() {
   if (!reader.open || reader.classList.contains('loading')) return
-  const rects = panels[dreams[current].date]
-  const [x, y, right, bottom] = whole ? [0,0,100,100] : rects[stop]
+  const {art, date} = dreams[current]
+  const rects = panels[date]
+  const [wide, tall = wide] = sequences[art]
+  const opening = viewport.clientWidth < viewport.clientHeight * .85 ? tall : wide
+  const detail = mode === 'panel'
+  const [x, y, right, bottom] = detail ? rects[stop] : mode === 'scene' ? opening : [0,0,100,100]
   const w = (right - x) * printImage.naturalWidth / 100
   const h = (bottom - y) * printImage.naturalHeight / 100
-  const fit = Math.min(viewport.clientWidth / w, viewport.clientHeight / h)
+  const pad = innerWidth < 700 ? 8 : 22
+  const fit = Math.min((viewport.clientWidth-pad) / w, (viewport.clientHeight-pad) / h)
   const scale = zoom * Math.min(fit, 1.65)
+  find('#hint').hidden = shownHint || detail || zoom > 1 || viewport.clientHeight - h*scale < 130
   panel.style.width = w * scale + 'px'
   panel.style.height = h * scale + 'px'
   printImage.style.width = printImage.naturalWidth * scale + 'px'
   printImage.style.left = -x * printImage.naturalWidth * scale / 100 + 'px'
   printImage.style.top = -y * printImage.naturalHeight * scale / 100 + 'px'
-  viewport.scrollTo(0, 0)
-  find('#count').hidden = whole
+  life.hidden = !film || !cutouts[date] || printImage.src.startsWith('file:')
+  life.disabled = detail && !cutouts[date]?.[stop+1]
+  life.setAttribute('aria-pressed', animated)
+  life.title = life.ariaLabel = animated ? 'Show still artwork' : 'Animate artwork'
+  if (animated && !life.hidden) {
+    film.show(detail ? stop : -1, [x*printImage.naturalWidth/100, y*printImage.naturalHeight/100, w, h], scale)
+  } else film?.hide()
+  find('#count').hidden = !detail
   find('#count').textContent = `Panel ${stop+1} of ${rects.length}`
-  view.textContent = whole ? 'Read panel by panel' : 'Full page'
-  view.classList.toggle('action', whole)
+  view.textContent = detail ? 'Full page' : stop ? 'Resume reading' : 'Read from start'
+  view.classList.toggle('action', !detail)
+  highlights.textContent = mode === 'full' ? '✦ Scene' : 'Full page'
+  highlights.hidden = detail
   viewport.classList.toggle('zoomed', zoom > 1)
-  back.disabled = stop === 0
-  back.hidden = forward.hidden = whole
-  forward.setAttribute('aria-label', stop === rects.length-1 ? 'Finish comic' : 'Next panel')
-  forward.innerHTML = icon(stop === rects.length-1 ? 'close' : 'arrow')
+  back.disabled = detail ? stop === 0 : current === 1
+  back.ariaLabel = detail ? 'Previous panel' : 'Previous comic'
+  const destination = current === dreams.length-2 ? 'The end' : 'Next comic'
+  forward.ariaLabel = detail ? (stop === rects.length-1 ? 'Finish comic' : 'Next panel') : destination
+  forward.innerHTML = (detail ? '' : `<span>${destination}</span>`) + icon(detail && stop === rects.length-1 ? 'close' : 'arrow')
   find('#zoomOut').disabled = zoom <= 1
   find('#zoomIn').disabled = zoom >= 4
 }
@@ -288,18 +323,31 @@ function openReader() {
   if (turning) return
   const {title, date} = dreams[current]
   stop = 0
-  whole = true
+  mode = 'scene'
   zoom = 1
-  find('#readerTitle').textContent = dateLabel(date)
-  reader.classList.add('loading')
-  find('#status').textContent = 'Opening the comic…'
+  if (!reader.open) animated = moving
+  find('#readerTitle').textContent = title
+  find('#readerDate').textContent = dateLabel(date)
+  loading()
   printImage.alt = `Little Nemo in Slumberland · ${title} · ${dateLabel(date)}`
   printImage.src = asset('sundays/' + date + '.jpg')
-  reader.showModal()
+  if (!reader.open) reader.showModal()
   stars.animate(false)
 }
-reader.onclose = () => stars.animate(moving)
+function loading() {
+  film?.hide()
+  reader.classList.add('loading')
+  find('#status').textContent = 'Opening the comic…'
+}
+reader.onclose = () => {
+  film?.hide()
+  stars.animate(moving)
+  if (!turning) pages.querySelector('button').focus({preventScroll: true})
+}
 printImage.onload = () => {
+  if (!reader.open) return
+  const local = printImage.src.startsWith('file:')
+  if (!local) film?.mount(printImage, dreams[current].date)
   reader.classList.remove('loading')
   framePanel()
 }
@@ -307,9 +355,14 @@ printImage.onerror = () => { find('#status').textContent = 'Couldn’t load this
 new ResizeObserver(framePanel).observe(viewport)
 function movePanel(step) {
   if (reader.classList.contains('loading')) return
-  if (whole) {
-    if (step > 0) view.click()
-    return
+  if (mode !== 'panel') {
+    if (current + step < 1) return
+    if (current + step === dreams.length - 1) {
+      reader.close()
+      return go(current+step)
+    }
+    loading()
+    return go(current + step).then(() => { if (reader.open) openReader() })
   }
   if (stop + step < 0) return
   if (stop + step >= panels[dreams[current].date].length) return reader.close()
@@ -317,9 +370,25 @@ function movePanel(step) {
   zoom = 1
   framePanel()
 }
-view.onclick = () => { whole = !whole; zoom = 1; framePanel() }
-find('#zoomIn').onclick = () => { zoom *= 2; framePanel() }
-find('#zoomOut').onclick = () => { zoom /= 2; framePanel() }
+function changeView(next) {
+  mode = next
+  if (mode === 'panel') shownHint = true
+  zoom = 1
+  framePanel()
+  if (animated) panel.animate([{opacity:.5, scale:.97}, {opacity:1, scale:1}], {duration:320, easing:'ease-out'})
+}
+view.onclick = () => changeView(mode === 'panel' ? 'full' : 'panel')
+life.onclick = () => { animated = !animated; framePanel() }
+highlights.onclick = () => changeView(mode === 'full' ? 'scene' : 'full')
+function magnify(factor) {
+  const x = (viewport.scrollLeft + viewport.clientWidth/2) / viewport.scrollWidth
+  const y = (viewport.scrollTop + viewport.clientHeight/2) / viewport.scrollHeight
+  zoom = Math.min(4, Math.max(1, zoom * factor))
+  framePanel()
+  viewport.scrollTo(viewport.scrollWidth*x - viewport.clientWidth/2, viewport.scrollHeight*y - viewport.clientHeight/2)
+}
+find('#zoomIn').onclick = () => magnify(2)
+find('#zoomOut').onclick = () => magnify(.5)
 back.onclick = () => movePanel(-1)
 forward.onclick = () => movePanel(1)
 
@@ -364,11 +433,14 @@ function swipe(surface, onSwipe) {
   })
 }
 function openPanelAt(e) {
-  if (!whole) {
+  if (mode === 'panel') {
     if (zoom === 1) movePanel(e.clientX < innerWidth * .3 ? -1 : 1)
     return
   }
-  const box = panel.getBoundingClientRect()
+  if (reader.classList.contains('loading')) return
+  const visible = panel.getBoundingClientRect()
+  if (e.clientX < visible.left || e.clientX > visible.right || e.clientY < visible.top || e.clientY > visible.bottom) return
+  const box = printImage.getBoundingClientRect()
   const x = 100 * (e.clientX - box.left) / box.width
   const y = 100 * (e.clientY - box.top) / box.height
   // The round moon vignette straddles the panels on either side of it.
