@@ -1,89 +1,88 @@
-import 'server-only';
+const USER_ID = '170830135';
+const WIDGET = `https://www.goodreads.com/review/custom_widget/${USER_ID}`;
 
-/**
- * Goodreads RSS data layer for the Reading shelf. Goodreads retired its
- * public API, but every shelf still exposes an RSS feed (capped at the
- * last 100 additions — plenty here). We read the `currently-reading` and
- * `read` shelves and surface each book's cover. Every failure path
- * degrades to a smaller (possibly empty) result — this module never
- * throws.
- *
- * The underlying fetches are cached for an hour, so callers can assemble
- * the shelf per request without touching Goodreads each time.
- */
-
-const GOODREADS_USER_ID = '170830135';
-const FEED = `https://www.goodreads.com/review/list_rss/${GOODREADS_USER_ID}`;
-
-export interface Book {
+interface ShelfEntry {
   id: string;
   title: string;
   author: string;
   imgUrl: string;
-  /** The book's Goodreads page. */
+}
+
+export interface Book extends ShelfEntry {
   bookUrl: string;
   shelf: 'currently-reading' | 'read';
 }
 
-/** Inner text of `<name>` in an item chunk: CDATA unwrapped, entities decoded. */
-function tag(chunk: string, name: string): string {
-  const match = chunk.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
-  if (!match) return '';
-  return match[1]
-    .replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
+function text(value: string): string {
+  return value
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#0?39;|&apos;/g, "'")
     .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
-function toBook(chunk: string, shelf: Book['shelf']): Book | null {
-  const id = tag(chunk, 'book_id');
-  const title = tag(chunk, 'title');
-  const imgUrl =
-    tag(chunk, 'book_large_image_url') || tag(chunk, 'book_image_url');
-  if (!id || !title || !imgUrl) return null;
-  return {
-    id,
-    title,
-    author: tag(chunk, 'author_name'),
-    imgUrl,
-    bookUrl: `https://www.goodreads.com/book/show/${id}`,
-    shelf,
-  };
+// Read the escaped markup as text. Never execute the widget's JavaScript.
+function parseWidget(script: string, shelf: Book['shelf']): ShelfEntry[] {
+  const html = script.replace(/\\(["'\/\\])/g, '$1');
+  const [header, ...items] = html.split('class="gr_custom_each_container_');
+  if (!header.includes(`?shelf=${shelf}&`) || !html.includes('gr_custom_widget_')) {
+    throw new Error('Unexpected Goodreads widget');
+  }
+
+  const books: ShelfEntry[] = [];
+  for (const item of items) {
+    // The link points to a review. The cover filename carries the book ID.
+    const cover = item.match(
+      /src="(https:\/\/i\.gr-assets\.com\/images\/[^"]+\/(\d+))(?:\._S[XY]\d+_)?\.jpg"/,
+    );
+    const title = item.match(/<img [^>]*alt="([^"]+)"/)?.[1];
+    const author = item.match(/\/author\/show\/[^"]+">([^<]+)</)?.[1];
+    if (!cover || !title || !author) continue;
+    books.push({
+      id: cover[2],
+      title: text(title),
+      author: text(author),
+      imgUrl: `${cover[1]}.jpg`,
+    });
+  }
+  // Finishing the last book can legitimately clear Currently Reading.
+  const empty = shelf === 'currently-reading' && !items.length && !html.includes('/review/show/');
+  if (!books.length && !empty) {
+    throw new Error('Unreadable Goodreads widget');
+  }
+  return books;
 }
 
-async function fetchShelf(shelf: Book['shelf']): Promise<Book[]> {
-  try {
-    const res = await fetch(`${FEED}?shelf=${shelf}`, {
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) return [];
-    const xml = await res.text();
-    return xml
-      .split('<item>')
-      .slice(1)
-      .map((chunk) => toBook(chunk, shelf))
-      .filter((book): book is Book => book !== null);
-  } catch {
-    return [];
-  }
+export async function fetchShelf(shelf: Book['shelf']): Promise<ShelfEntry[]> {
+  // Goodreads can serve the same cached shelf twice without distinct widget IDs.
+  const url =
+    `${WIDGET}?shelf=${shelf}&widget_id=${USER_ID}_${shelf}` +
+    '&num_books=100&sort=date_added&order=d&show_author=1&show_cover=1' +
+    '&show_rating=0&show_review=0&show_tags=0&show_title=1';
+  const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (res.status !== 200) throw new Error(`Goodreads returned ${res.status}`);
+  return parseWidget(await res.text(), shelf);
 }
 
 /** "Ursula K. Le Guin" → "Guin": good enough to shelve by. */
 const surname = (author: string) => author.trim().split(/\s+/).at(-1) ?? '';
 
 /** Both shelves together, alphabetical by author surname, then title. */
-export async function getBooks(): Promise<Book[]> {
-  const [current, read] = await Promise.all([
-    fetchShelf('currently-reading'),
-    fetchShelf('read'),
-  ]);
+export function combineShelves(current: ShelfEntry[], read: ShelfEntry[]): Book[] {
   const byId = new Map<string, Book>();
-  for (const book of [...current, ...read]) {
-    if (!byId.has(book.id)) byId.set(book.id, book);
+  const shelves = { 'currently-reading': current, read };
+  for (const shelf of ['currently-reading', 'read'] as const) {
+    for (const book of shelves[shelf]) {
+      if (byId.has(book.id)) continue;
+      byId.set(book.id, {
+        ...book,
+        shelf,
+        bookUrl: `https://www.goodreads.com/book/show/${book.id}`,
+      });
+    }
   }
   return [...byId.values()].sort(
     (a, b) =>
