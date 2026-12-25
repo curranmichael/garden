@@ -81,9 +81,12 @@ function compose(page, anchor) {
     picture.style.width = w+'px'
     picture.style.height = h+'px'
     print.querySelector('path').setAttribute('d',path ? 'M0 0H100V100H0Z'+path : '')
-    return {print,picture,scan,join,left:l*w/100,top:t*h/100,pw:(r-l)*w/100,ph:(b-t)*h/100}
+    return {print,picture,scan,join,path,left:l*w/100,top:t*h/100,pw:(r-l)*w/100,ph:(b-t)*h/100}
   })
   const count = tiles.length
+  const links = passages[date] || {}
+  const crossing = passageLayer(folio,original,tiles)
+  let skipping = false
   const marks = find('#marks'), back = find('#back'), ahead = find('#ahead')
   let step = anchor-1, active, offset, grab, animate, width, height
   let wheelTimer, wheelDistance = 0, opening
@@ -144,7 +147,10 @@ function compose(page, anchor) {
     light(nearest)
     const lead = tiles[nearest], direction = x < lead.center ? -1 : 1
     const side = tiles[nearest+direction] || lead
-    const part = lead === side ? 0 : Math.abs((x-lead.center)/(side.center-lead.center))
+    const fraction = lead === side ? 0 : Math.abs((x-lead.center)/(side.center-lead.center))
+    const first = direction < 0 ? nearest-1 : nearest
+    const passage = fraction && !intro && !skipping && moving && links[first+2]
+    const part = passage ? Math.max(0,(fraction-.07)/.86) : fraction
     const at = nearest + direction*part
     const maxHeight = mix(lead.height,side.height,smooth(part))
     const scale = intro ? mix(1,Math.min(1,width*.87/(tiles[4].center+tiles[4].width/2)),intro) : 1
@@ -172,6 +178,7 @@ function compose(page, anchor) {
       tile.picture.style.translate = !tile.join && hidden > 0 && hidden < tile.width*tile.factor
         ? -Math.sign(x)*hidden/(2*tile.factor)+'px' : ''
     }
+    crossing(passage,first,direction < 0 ? 1-fraction : fraction)
     if (!page.inert) ink.style.opacity = 1-smooth(part*2)
   }
 
@@ -180,6 +187,7 @@ function compose(page, anchor) {
     wheelDistance = 0
     opening = false
     animate = grab = null
+    skipping = false
     show(tiles[step].center)
     if (finishZoom) {
       finishZoom()
@@ -220,7 +228,8 @@ function compose(page, anchor) {
     grab = null
     const start = offset, end = tiles[i].center
     const link = sequences[date][Math.max(i,step)+1] || 'pan'
-    const ms = i === step ? 260 : Math.abs(i-step) > 1 ? 660 : duration[link]
+    skipping = Math.abs(i-step) > 1
+    const ms = i === step ? 260 : skipping ? 660 : links[Math.max(i,step)+1]?.[0] || duration[link]
     // Let a fall gather speed and a climb slow down near the top.
     const bias = Math.sign(i-step)*({fall:-.55, collapse:-.4, rise:.45, flight:.3}[link] || 0)
     step = i
@@ -235,6 +244,7 @@ function compose(page, anchor) {
     if (grab == null && ((dx < 0 && !step) || (dx > 0 && step === count-1))) return false
     clearTimeout(wheelTimer)
     animate = null
+    skipping = false
     grab ??= offset
     show(clamp(grab+dx,tiles[0].center,tiles[count-1].center))
     return true
