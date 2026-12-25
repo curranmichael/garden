@@ -6,7 +6,7 @@ if (!output?.endsWith('.html')) throw new Error('Choose a new .html file for the
 const root = new URL('../public/nemo/', import.meta.url)
 const read = path => readFileSync(new URL(path, root))
 const files = {}
-const types = { webp: 'image/webp', jpg: 'image/jpeg', m4a: 'audio/mp4', ttf: 'font/ttf' }
+const types = { webp: 'image/webp', jpg: 'image/jpeg', ttf: 'font/ttf' }
 for (const file of readdirSync(root, {recursive: true})) {
   const type = types[file.split('.').pop()]
   if (type) files[file.replaceAll('\\','/')] = 'data:' + type + ';base64,' + read(file).toString('base64')

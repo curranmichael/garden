@@ -12,12 +12,13 @@ function inkTheater(canvas, surface) {
     gl.attachShader(program, shader)
   }
   shader(gl.VERTEX_SHADER, `
-    uniform vec4 panel, camera;
+    uniform vec4 panel;
+    uniform vec2 size;
     out vec2 pixel;
     void main() {
       vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
       pixel = mix(panel.xy, panel.zw, corner);
-      vec2 p = (pixel - camera.xy) / camera.zw;
+      vec2 p = pixel / size;
       gl_Position = vec4(p * vec2(2.,-2.) + vec2(-1.,1.),0.,1.);
     }
   `)
@@ -62,7 +63,7 @@ function inkTheater(canvas, surface) {
   gl.useProgram(program)
   const uniform = name => gl.getUniformLocation(program, name)
   const panel = uniform('panel'), pose = uniform('pose'), center = uniform('center')
-  const camera = uniform('camera'), size = uniform('size')
+  const size = uniform('size')
   const textures = [gl.createTexture(), gl.createTexture()]
   gl.uniform1i(uniform('masks'), 1)
   function upload(slot, source) {
@@ -76,7 +77,7 @@ function inkTheater(canvas, surface) {
     gl.generateMipmap(gl.TEXTURE_2D)
   }
 
-  let scenes = [], visible = [], frame, time = 0, last = 0
+  let scenes = [], frame, time = 0, last = 0
   let x = 0, y = 0, aimX = 0, aimY = 0
   surface.addEventListener('pointermove', e => {
     aimX = 2 * e.clientX / innerWidth - 1
@@ -140,7 +141,7 @@ function inkTheater(canvas, surface) {
     x += (aimX-x)*dt*7
     y += (aimY-y)*dt*7
     gl.clear(gl.COLOR_BUFFER_BIT)
-    for (const shot of visible) {
+    for (const shot of scenes) {
       const moves = shot.moves
       shot.roles.forEach((role, i) => {
         const phase = time + shot.stop*.55 + shot.roles.indexOf(role)*.7
@@ -158,24 +159,19 @@ function inkTheater(canvas, surface) {
     cancelAnimationFrame(frame)
     canvas.hidden = true
   }
-  function show(index, rect, scale) {
+  function show() {
     hide()
-    const [l,t,w,h] = rect
-    visible = scenes.filter(shot => {
-      if (index >= 0) return shot.stop === index
-      const [x,y,r,b] = shot.rect
-      return r > l && b > t && x < l+w && y < t+h
-    })
-    if (!visible.length || gl.isContextLost()) return
-    const pixelRatio = Math.min(1.5, scale * devicePixelRatio)
-    canvas.width = Math.round(rect[2] * pixelRatio)
-    canvas.height = Math.round(rect[3] * pixelRatio)
+    if (!scenes.length || gl.isContextLost()) return
+    const image = canvas.previousElementSibling
+    const scale = Math.min(1.5, devicePixelRatio * image.clientWidth / image.naturalWidth)
+    canvas.width = Math.round(image.naturalWidth * scale)
+    canvas.height = Math.round(image.naturalHeight * scale)
     gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.uniform4fv(camera, rect)
     canvas.hidden = false
     last = 0
     draw(performance.now())
   }
+  new ResizeObserver(() => { if (!canvas.hidden) show() }).observe(canvas)
   canvas.onwebglcontextlost = hide
   return { mount, show, hide }
 }

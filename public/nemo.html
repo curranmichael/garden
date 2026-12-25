@@ -47,12 +47,16 @@
       <svg><use href="#corner"/></svg><svg><use href="#corner"/></svg>
     </div>
     <header>
-      <button id="contents"><svg><use href="#book"/></svg>Contents</button>
-      <button id="audio" class="round" aria-label="Sound" aria-pressed="false" title="Sound">
+      <button id="contents"><svg><use href="#book"/></svg><span>About</span></button>
+      <button id="zoom" class="round" aria-pressed="false" aria-label="Enlarge print" title="Enlarge print" hidden>
         <svg viewBox="0 0 24 24">
-          <path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/>
-          <path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
-          <path class="off" d="m17 10 5 5m0-5-5 5"/>
+          <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path class="off" d="M10 7v6"/>
+        </svg>
+      </button>
+      <button id="motion" class="round" aria-label="Motion" aria-pressed="true" title="Motion">
+        <svg viewBox="0 0 24 24">
+          <path class="on" fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>
+          <path class="off" fill="currentColor" d="m7 5 12 7-12 7z"/>
         </svg>
       </button>
       <button id="full" class="round" aria-label="Full screen" title="Full screen">
@@ -81,54 +85,14 @@
       <svg class="nextArrow"><use href="#arrow"/></svg>
     </button>
   </main>
-  <dialog id="index" aria-labelledby="indexTitle">
-    <button class="round close" aria-label="Close contents"><svg><use href="#close"/></svg></button>
-    <h2 id="indexTitle">Table of Contents</h2>
-    <nav aria-label="Dreams"></nav>
-    <footer>
-      <button id="cover">Cover</button>
-      <button id="motion" aria-pressed="true">Motion</button>
-      <button id="credits">About</button>
-    </footer>
-  </dialog>
   <dialog id="about" aria-labelledby="aboutTitle">
     <button class="round close" aria-label="Close book details"><svg><use href="#close"/></svg></button>
     <h2 id="aboutTitle">Little Nemo<br>in Slumberland</h2>
     <p>Ten dreams from the Sunday pages of Winsor McCay, first printed in the <i>New York Herald</i> between 1905 and 1908.</p>
-    <p>The chapter titles and pop-up pictures are new. Choose <i>Enter the comic</i> to see McCay’s own drawings and words. Tap a panel for a closer look. Pause to see the page just as he drew it.</p>
+    <p>Choose a dream or pull the corner to turn the page. Each new illustration sits alongside McCay’s original Sunday comic. Tap the print to look closer, drag to explore, and tap again to zoom out.</p>
     <p>Slide a finger across the sky to make the pictures move. Make a wish on the moon on the cover, or on the star atop the Christmas tree.</p>
     <p class="greeting">Merry Christmas!</p>
   </dialog>
-  <dialog id="reader" aria-labelledby="readerTitle">
-    <div id="backdrop" aria-hidden="true"></div>
-    <div class="tools">
-      <span id="readerTitle" tabindex="-1" autofocus></span>
-      <span id="readerDate"></span>
-      <button id="life" class="round" aria-label="Animate drawings" aria-pressed="true" title="Animate drawings">
-        <svg viewBox="0 0 24 24">
-          <path class="on" fill="currentColor" d="M6 5h3v14H6zM15 5h3v14h-3z"/>
-          <path class="off" fill="currentColor" d="m7 5 12 7-12 7z"/>
-        </svg>
-      </button>
-      <button id="zoomOut" class="round" aria-label="Zoom out">−</button>
-      <button id="zoomIn" class="round" aria-label="Zoom in">+</button>
-      <button class="round close" aria-label="Close comic"><svg><use href="#close"/></svg></button>
-    </div>
-    <div id="viewport">
-      <p id="status" role="status"></p>
-      <span id="hint" hidden></span>
-      <div id="panel">
-        <img id="print" alt="" draggable="false">
-        <canvas id="ink" aria-hidden="true" hidden></canvas>
-      </div>
-    </div>
-    <div class="tools">
-      <button class="round" id="back" aria-label="Previous panel"><svg><use href="#arrow"/></svg></button>
-      <span id="count" aria-live="polite"></span>
-      <button id="view" class="action">Read from start</button>
-      <button id="highlights">Full page</button>
-      <button class="round" id="forward" aria-label="Next panel"><svg><use href="#arrow"/></svg></button>
-    </div>
-  </dialog>
+  <canvas id="ink" aria-hidden="true" hidden></canvas>
 </body>
 </html>

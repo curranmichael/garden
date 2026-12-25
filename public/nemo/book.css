@@ -53,6 +53,7 @@ img { display: block; pointer-events: none }
   pointer-events: none;
 }
 #stage { position: fixed; pointer-events: auto; touch-action: pinch-zoom }
+#pages { isolation: isolate }
 #sky, .snapshot { width: 100%; height: 100%; position: absolute; inset: 0 }
 #frame {
   position: absolute;
@@ -105,7 +106,7 @@ header button, .copy button { pointer-events: auto }
 [aria-pressed=true] .off, :not([aria-pressed=true]) > svg > .on { display: none }
 @media (hover:hover) {
   .round:enabled:hover { background: var(--cream); color: var(--night); transform: scale(1.08) }
-  #contents:hover, footer button:hover, #view:hover { color: var(--gold) }
+  #contents:hover { color: var(--gold) }
 }
 #previous {
   position: absolute;
@@ -194,7 +195,7 @@ header button, .copy button { pointer-events: auto }
     rotateY(calc(var(--x,0) * 3deg)) rotateX(calc(var(--y,0) * -3deg));
 }
 .player img { filter: drop-shadow(0 1.1vmin 1vmin #10173d50) }
-.bed .player, .somnus .player, .sleigh .player { height: 60%; top: 48%; left: 67% }
+.bed .player { height: 60% }
 .bed .player img, .somnus .player img, .sleigh .player img, .sea .player img, .luna .player img {
   animation: float 7s ease-in-out infinite alternate;
 }
@@ -214,11 +215,12 @@ header button, .copy button { pointer-events: auto }
 h1 img { width: min(100%, 54vh); margin: 0 auto }
 .byline {
   display: flex;
+  white-space: nowrap;
   justify-content: center;
   align-items: center;
   gap: .55em;
   color: #ffe8ad;
-  font-size: clamp(17px, 2.95vmin, 42px);
+  font-size: min(2.6vmin, 36px);
   letter-spacing: .06em;
   font-variant: small-caps;
 }
@@ -247,7 +249,7 @@ h1 img { width: min(100%, 54vh); margin: 0 auto }
 }
 .action svg { width: 1.1em; height: 1.1em }
 .action:hover { transform: translateY(-3px); filter: brightness(1.14) }
-.begin { position: absolute; bottom: 9%; left: 50%; translate: -50%; pointer-events: auto }
+.begin { position: absolute; bottom: 11%; left: 68%; translate: -50%; pointer-events: auto; white-space: nowrap }
 /* Painted scenery and foregrounds */
 #sky:not(.lit) {
   background: radial-gradient(1px 1px at 31% 26%, #ffe5b1, transparent) 0 0 / 57px 99px,
@@ -258,24 +260,18 @@ h1 img { width: min(100%, 54vh); margin: 0 auto }
 .somnus .bank { width: 92%; bottom: -12% }
 .sea { --horizon: #227f93; --light: #ffb372 }
 .sea .far { width: 108%; height: 63%; bottom: -24% }
-.sea .player { top: 55%; height: 76% }
 .mushrooms, .garden { --top: #0b242b; --horizon: #358986; --light: #f9be6b }
 :is(.mushrooms,.garden) .far { width: 108%; bottom: -6% }
-:is(.mushrooms,.garden,.walking) .player { top: 59%; height: 85% }
 .luna { --horizon: #3d326a; --light: #eb8f78 }
-.luna .player { left: 71%; top: 53%; filter: drop-shadow(0 0 45px #ffa11e6b) }
+.luna .player { filter: drop-shadow(0 0 45px #ffa11e6b) }
 .luna .bank { width: 74% }
 .guard, .dragon { --top: #271437; --horizon: #884348; --light: #fec777 }
 .guard .far, .dragon .far { bottom: -13% }
-.guard .player, .dragon .player { top: 52%; left: 69% }
 .walking .far, .sleigh .far { bottom: -32%; width: 108%; max-height: 84% }
-.walking .moon { right: 5%; top: 17%; width: min(11vw, 17vh) }
 .icicle { --horizon: #43749e; --light: #cffeec }
 .icicle .far { width: 115%; height: 71%; right: -2% }
-.icicle .player { left: 60%; top: 70%; height: 60%; width: 35% }
 .icicle .near, .icicle .bank { filter: saturate(.2) brightness(1.3); bottom: -9% }
 .sleigh { --horizon: #205678; --light: #9ff4d7 }
-.sleigh .moon { right: 41%; top: 16% }
 
 .number {
   display: flex;
@@ -294,18 +290,8 @@ h2 {
   text-wrap: balance;
 }
 .copy h2 { color: #ffe39b; text-shadow: 0 3px #8c3920, 0 4px 8px #10091d80 }
-blockquote {
-  margin: 3vh auto;
-  width: 90%;
-  font-size: min(1.65vw, 3.2vh);
-  line-height: 1.5;
-  letter-spacing: .03em;
-  text-wrap: balance;
-}
-.date { margin-top: .9em; font-size: clamp(13px, 1.9vmin, 24px); font-style: italic }
-
 .page:not(.bed) .near { bottom: -12%; width: 58% }
-.page:not(.bed) .copy::before {
+.christmas .copy::before {
   content: '';
   position: absolute;
   inset: -40% -19%;
@@ -332,70 +318,45 @@ dialog {
 dialog::before { position: absolute; inset: 0 }
 dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
 dialog h2 { color: #ffe39a; font-size: clamp(32px, 6vmin, 60px) }
-dialog:not(#reader) .close { position: absolute; top: 20px; right: 20px }
+dialog .close { position: absolute; top: 20px; right: 20px }
+.directory {
+  position: absolute;
+  left: 26%;
+  translate: -50% 0;
+  top: 56%;
+  width: min(42vw, 74vh);
+  text-shadow: 0 1px 4px #081226;
+}
+.directory::before {
+  content: '';
+  position: absolute;
+  inset: -22% -16% -40%;
+  z-index: -1;
+  background: radial-gradient(ellipse, #081a35 15%, #071934eb 51%, transparent 73%);
+}
 nav {
   display: grid;
   grid-template: repeat(5, 1fr) / repeat(2, 1fr);
   grid-auto-flow: column;
-  column-gap: 5%;
-  margin: 4vh 0;
+  column-gap: 3%;
+  margin-top: 1.1vh;
+  pointer-events: auto;
 }
 nav button {
-  border-bottom: 1px solid #efc16e40;
-  font-size: clamp(17px, 2.3vmin, 24px);
-  padding: .65em 0;
+  border-bottom: 1px solid #efc16e47;
+  font-size: min(1.4vw, 2.4vh);
+  min-height: 5.8vh;
+  line-height: 1.12;
+  text-shadow: inherit;
   text-align: left;
   display: flex;
   align-items: center;
 }
 nav button span { flex: 0 0 2.4em; text-align: center; color: var(--gold); font-size: .82em }
-nav button:is(:hover,[aria-current=page]) { background: #f7d59620; color: var(--gold) }
-footer, .tools {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(12px, 2.5vw, 30px);
-}
-footer button, #view { font-style: italic; padding: .4em 0; text-decoration: underline; text-underline-offset: .23em }
+nav button:hover { background: #f7d59620; color: var(--gold) }
 #about { max-width: 620px }
 #about p { margin: 1em auto; text-wrap: pretty }
 .greeting { font: 32px Berkshire, Georgia, serif; color: var(--gold) }
-#reader {
-  width: 100%;
-  height: 100%;
-  max-height: 100%;
-  padding: 0;
-  border: none;
-  outline: none;
-  background: #07132ced;
-  isolation: isolate;
-}
-#reader[open] { display: flex; flex-direction: column }
-.tools { min-height: max(66px, 10.5dvh); padding: 0 4%; font-size: clamp(16px, 2.2vmin, 23px) }
-#status { display: none; margin: auto; padding: 1em }
-#hint { position: absolute; translate: 0 50%; width: 100%; font-style: italic; pointer-events: none }
-.loading #hint { display: none }
-.loading #status { display: block }
-.loading :is(#panel, #zoomIn, #zoomOut, .tools:last-child) { visibility: hidden }
-.loading #panel { display: none }
-#view.action { font-style: normal; font-size: 1em; text-decoration: none; padding: .52em 1.4em .6em }
-#viewport {
-  position: relative;
-  display: flex;
-  flex: auto;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pinch-zoom;
-}
-#viewport.tall { touch-action: pan-y pinch-zoom; cursor: grab }
-#viewport.zoomed { touch-action: auto; cursor: grab }
-#viewport:is(.zoomed,.tall):active { cursor: grabbing }
-#panel { overflow: hidden; position: relative; margin: auto; flex: none; transform-origin: top left }
-#ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-body:has(#reader[open]) .player img { animation-play-state: paused }
-#viewport:not(.zoomed,.tall) #panel { cursor: pointer }
-#print { position: relative; width: 100%; height: auto; max-width: none }
 .christmas { --top: #0b2335; --horizon: #1f695f; --light: #ffc567 }
 .christmas .player { top: 53%; container-type: size }
 .christmas .action { margin-top: 1.5em }
@@ -446,10 +407,7 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
 }
 @media (max-aspect-ratio:9/10) and (max-height:700px) {
   :root { --inset: 19px }
-  .page .copy blockquote { font-size: 2.22vh; margin-block: 1.25vh }
   .page .copy h2 { font-size: 5vh }
-  .page .copy .date { margin-top: .38em }
-  .page .copy .read { font-size: 2.48vh }
   .page .copy .number { font-size: 2vh }
 }
 @media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 6/5) {
@@ -461,44 +419,41 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
 }
 
 /* Let the masthead, Nemo's hand and the moon breathe on wide covers. */
-.bed .player { left: 65%; width: 45%; top: 48.5% }
-.bed .copy { width: 32%; left: 24.5%; top: 46% }
-.bed .moon { width: min(11vw, 17vh); right: 4%; top: 13% }
-.bed .near { bottom: -7%; width: 65% }
+.bed .player { left: 67.5%; width: 43%; top: 45% }
+.bed .copy { width: min(29vw,39vh); left: 26%; top: 30% }
+.bed .moon { width: min(11vw, 17vh); right: 3.5%; top: 13% }
+.bed .near { bottom: -15%; width: 55% }
 .bed .far { bottom: -5% }
 
 @media (max-aspect-ratio: 6/5) {
   .far { width: 125% }
   .near { width: 85% }
-  .bed .player { left: 67%; top: 50%; width: 50% }
+  .bed .player { left: 70%; top: 45%; width: 49% }
   .bed .moon { right: 7%; top: 19% }
-  .bed .copy { width: 36% }
-  .page:not(.bed) .moon { width: 11vw }
+  .bed .copy { width: 37% }
+  .directory { width: 48vw }
+  nav button { font-size: 1.85vw }
   .byline { font-size: 2.8vw }
   .byline::after,.byline::before { width: 1em }
   .bed .near { width: 94% }
   .bed .far { width: 121% }
-  blockquote { font-size: 2vw }
 }
 @media (max-aspect-ratio: 9/10) {
-  .bed .copy { width: min(64vw,34vh); top: 27%; left: 50% }
-  .byline { white-space: nowrap; font-size: min(5vw, 2.55vh) }
-  .bed .player { width: 90%; height: 32%; left: 50%; top: 64% }
-  .bed .moon { top: 41%; right: 6%; width: min(14vw,10vh) }
+  .bed .copy { width: min(45vw,20vh); top: 15%; left: 50% }
+  .byline { font-size: min(3.9vw, 1.9vh) }
+  .bed .player { width: 75%; height: 23%; left: 46%; top: 39% }
+  .bed .moon { top: 27%; right: 6%; width: min(14vw,9vh) }
+  .directory { left: 50%; top: 52%; width: 88vw }
+  nav button { font-size: min(3.8vw,2.25vh); min-height: 5.45vh }
   .bed .far, .far { width: 177%; bottom: -1%; right: -9% }
   .bed .near, .near { width: 134%; bottom: -3% }
+  .bed .near { bottom: -7% }
   .bank { width: 78%; bottom: -3% }
-  .begin { bottom: 8.4%; white-space: nowrap; font-size: min(5.3vw, 3vh) }
-  .page:not(.bed) .copy { width: 86vw; top: 32%; left: 50% }
+  .begin { left: 50%; bottom: 6%; font-size: min(5.3vw, 3vh) }
+  .christmas .copy { width: 86vw; top: 32%; left: 50% }
   .number { font-size: min(3.8vw, 2vh) }
   h2 { font-size: min(10vw, 5.6vh) }
-  blockquote { margin: 1.7vh auto 2vh; font-size: min(4vw, 2.3vh); line-height: 1.4 }
-  .date { margin-top: .62em; font-size: min(3.7vw,2vh) }
-  .read { font-size: min(4.8vw,2.55vh) }
-  .page:not(.bed) .player { width: 86%; left: 50%; top: 73%; height: 40% }
-  .page:is(.garden,.walking,.mushrooms,.sea,.dragon) .player { top: 78%; height: 46% }
-  .page.icicle .player { left: 36%; width: 59%; top: 83%; height: 34% }
-  .page:not(.bed) .moon { top: 48%; left: 6%; width: 15%; scale: -1 1 }
+  .page.christmas .player { width: 86%; left: 50%; top: 73%; height: 40% }
   .guard .far, .dragon .far, .icicle .far { height: 37%; width: 166%; bottom: 0 }
   :is(.mushrooms,.garden,.walking,.sea,.sleigh) .far { width: 155%; bottom: -5%; right: -15% }
   .page:not(.bed) .near { bottom: -4%; width: 110% }
@@ -507,69 +462,100 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
   #previous { bottom: var(--inset); padding: 7px }
 }
 @media (max-width: 700px) {
-  nav { display: block; margin: 1em 0 }
-  nav button { width: 100%; padding: .55em 0 }
   dialog { padding: 56px 22px 24px }
   dialog h2 { font-size: 30px }
-  footer { font-size: 16px }
+}
+@media (max-aspect-ratio: 3/2) {
+  #stage:has(.bed) #contents span { display: none }
 }
 @media (max-height: 550px) and (orientation:landscape) {
   :root { --inset: 20px; --round: 34px }
   .action { font-size: 15px }
-  .date { margin-top: .35em; font-size: 12px }
   #contents { font-size: 14px }
   #turn { --size: 70px }
   #previous { padding: 3px }
-  .page:not(.bed) .copy { top: 49% }
+  .christmas .copy { top: 49% }
   .page:is(.garden,.mushrooms) .far { height: 88% }
   .number { font-size: 12px }
   .bed .moon { top: 17%; right: 6% }
 }
 
-/* The same spread acts as the wings behind the Sunday print. */
-#reader::backdrop { background: #0003; backdrop-filter: blur(16px) }
-#backdrop {
+/* One spread per Sunday. The original title strip is part of the sheet. */
+#stage:has(.comic) header { right: 52% }
+#stage:has(.comic) #turn { --size: clamp(65px, 11vmin, 138px) }
+.comic .player { left: 26%; top: 39%; width: 43%; height: 51% }
+.comic .moon { left: 38%; top: 16%; width: min(10vw, 14vh) }
+.comic .copy {
+  left: 26%;
+  top: 77%;
+  width: 40%;
+  text-shadow: 0 2px 4px #0a1027;
+}
+.comic .copy::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, #475c79aa, #19284677 55%, transparent 88%);
   z-index: -1;
+  inset: -70% -20%;
+  background: radial-gradient(ellipse, #08172efa 12%, #0b1934bf 47%, transparent 71%);
 }
-#readerTitle {
-  outline: none;
-  font: min(3.7vh,3.4vw) Berkshire,Georgia,serif;
-  color: #ffdf9d;
-  text-align: left;
+blockquote {
+  font-size: min(2.05vw, 3.15vh);
+  line-height: 1.34;
+  font-style: italic;
+  text-wrap: balance;
 }
-#readerDate { margin-right: auto; color: var(--cream); font-size: .87em; font-style: italic }
-#panel {
-  outline: 1px solid #e6bd70;
+.date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  margin-top: 1em;
+  font-size: min(1.5vw, 2.1vh);
+  color: #ffdf98;
+}
+.date svg { width: .75em; height: .75em }
+.folio {
+  position: absolute;
+  inset: 6% 4.7% 6% 50%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.print {
+  pointer-events: auto;
+  width: min(100cqw, 100cqh * var(--aspect));
+  aspect-ratio: var(--aspect);
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #fff0d8;
+  outline: 1px solid #f7ce7f;
   outline-offset: 4px;
-  box-shadow: 0 0 0 3px #46321e, 0 10px 45px #0009;
+  box-shadow: 0 0 0 3px #473323, 0 10px 35px #0b122583;
 }
-#highlights { padding: 8px 0; font-style: italic; text-decoration: underline; text-underline-offset: 4px }
-#forward:has(span) { display: flex; width: auto; padding: 0 .75em; border-radius: 2em; font-size: 1em; gap: .32em }
-#forward:has(span) svg { width: 1.15em }
-.tools .action { margin: 5px 0 }
-@media(max-width:800px) {
-  .tools { padding: 0 3%; gap: 2.2vw }
-  #readerTitle { font-size: clamp(17px, 4.5vw, 26px); line-height: 1.05; margin-right: auto }
-  #readerDate { display: none }
-  #reader .round { flex-shrink: 0; width: 36px; height: 36px }
-  #view.action { padding-inline: 1em }
-  #reader #forward:has(span) { width: auto; white-space: nowrap; padding-inline: .5em; font-size: .91em }
-  #forward:has(span) svg { display: none }
+.picture { position: relative }
+.scan { width: 100%; pointer-events: auto }
+#ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.print.zoomed {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  cursor: zoom-out;
 }
-@media(max-height:530px) {
-  .tools { min-height: 48px }
-  #readerTitle { font-size: 20px }
-  .tools .action { margin: 0 }
+.print.zoomed:active { cursor: grabbing }
+.zoomed .picture { width: clamp(210%, 1250px, 360%) }
+
+@media (max-aspect-ratio: 9/10) {
+  #stage:has(.comic) header { right: var(--inset) }
+  .comic .player { left: 26%; top: 21%; width: 45%; height: 21% }
+  .comic .moon { left: 37%; top: 11%; width: min(10vw, 6vh) }
+  .comic .copy { top: 21%; left: 73%; width: 43% }
+  .comic blockquote { font-size: min(3.6vw, 1.95vh) }
+  .date { font-size: min(3.25vw, 1.6vh); margin-top: .6em }
+  .folio { inset: 33% 5% 10% }
 }
-@media(max-width:389px) {
-  #reader .tools { font-size: 14px }
-  #reader .tools #view { padding-inline: .64em }
-}
-@media(max-width:355px) {
-  #reader #forward:has(span) { width: 36px; padding: 0; justify-content: center }
-  #forward:has(span) span { display: none }
-  #forward:has(span) svg { display: block; width: 20px }
+@media (max-height: 540px) and (orientation: landscape) {
+  #stage:has(.comic) header { gap: 8px }
+  .comic .player { height: 45% }
+  .comic .copy { top: 76%; width: 37% }
+  .date { margin-top: .55em; font-size: 11px }
 }
