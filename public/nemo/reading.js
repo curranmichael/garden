@@ -93,7 +93,7 @@ function compose(page, layout, anchor) {
     fh = Math.min(height, (narrow ? h : y)*scale)
     // On a phone the paper continues above and below the chosen panel.
     // Dim the surrounding print lightly, keeping its place in the story.
-    const start = Math.max(0, Math.min(h*scale-fh, top-(fh-y*scale)/2))
+    const start = narrow && guided ? Math.max(0, Math.min(h*scale-fh, top-(fh-y*scale)/2)) : top
     focus.style.top = (top-start) + 'px'
     focus.style.height = y*scale + 'px'
     paint(x*scale, fh, l*w*scale/100, start, scale)

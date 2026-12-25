@@ -97,7 +97,7 @@ async function makePage(i) {
   scan.draggable = false
   scan.alt = date ? `${title}, ${dateLabel(date)}, by Winsor McCay` : 'Little Nemo in Slumberland'
   scan.src = asset('sundays/' + source + '.jpg')
-  await scan.decode()
+  try { await scan.decode() } catch { return }
   if (date) {
     article.dataset.date = date
     article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"></div><div class="focus" hidden></div></div></div></div>'
@@ -121,7 +121,15 @@ async function makePage(i) {
 async function go(i, pull, anchor = 1) {
   if (turning || !dreams[i] || i === current) return
   turning = true
-  const {article, source, scan} = await makePage(i)
+  const incoming = await makePage(i)
+  if (!incoming) {
+    turning = false
+    sample.value = current
+    find('#edition').textContent = 'page unavailable'
+    find('#edition').hidden = false
+    return
+  }
+  const {article, source, scan} = incoming
   pages.append(article)
   const next = article.dataset.date && compose(article, layout, anchor)
   if (page) {
@@ -137,6 +145,7 @@ async function go(i, pull, anchor = 1) {
   page.inert = false
   turn.classList.remove('turning')
   prev.hidden = !i
+  turn.title = i < dreams.length-1 ? 'Turn to ' + dreams[i+1].title : 'Return to contents'
   zoom.hidden = !reader
   const label = i ? 'Contents' : 'About'
   find('#contents span').textContent = find('#contents').ariaLabel = label

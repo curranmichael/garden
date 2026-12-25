@@ -12,6 +12,10 @@ try {
   page.setDefaultTimeout(5000)
   if (url.startsWith('file:')) await page.context().setOffline(true)
   await page.goto(url)
+  if (await page.evaluate(() => window.compareLayouts)) {
+    await page.waitForSelector('.page.comic:not([inert])')
+    await page.tap('#contents')
+  }
   const nav = page.locator('.page.cover:not([inert]) nav button:visible')
   await nav.first().waitFor()
   assert.equal(await page.locator('#audio, #reader, .player, blockquote').count(), 0)
@@ -85,6 +89,11 @@ try {
   await page.tap('.page.ending:not([inert]) .begin')
   await nav.nth(7).tap()
   await spread(8)
+  await page.tap('#zoom')
+  const enlarged = await page.locator('.print').boundingBox()
+  const space = await page.locator('.folio').boundingBox()
+  assert.ok(Math.abs(enlarged.height - space.height) < 1, 'zoom uses the available height')
+  await page.tap('#zoom')
   await page.tap('#previous')
   await spread(7)
   await page.keyboard.press('ArrowLeft')
@@ -107,6 +116,11 @@ try {
   else {
     await page.waitForSelector('#ink')
     assert.equal(await page.locator('#ink').evaluate(c => c.getContext('webgl2').getError()), 0)
+    const drawing = page.locator('.print')
+    const frame = await drawing.screenshot()
+    await page.mouse.move(210, 170)
+    await page.waitForTimeout(300)
+    assert.ok(!frame.equals(await drawing.screenshot()), 'the original drawing moves')
   }
   await page.click('#zoom')
   const paper = page.locator('.print.zoomed')
@@ -140,11 +154,15 @@ try {
     await marks.first().click()
     assert.ok(await page.isDisabled('#back'))
     const top = (await scan.boundingBox()).y
+    assert.ok(Math.abs(top - (await print.boundingBox()).y) < 1, 'reading starts at the title strip')
     await page.click('#ahead')
     assert.equal(await current.getAttribute('aria-label'), await marks.nth(1).getAttribute('aria-label'))
     assert.ok((await scan.boundingBox()).y < top, layout)
     await page.click('#back')
     assert.equal((await scan.boundingBox()).y, top)
+    await marks.last().click()
+    const frame = await print.boundingBox(), sheet = await scan.boundingBox()
+    assert.ok(Math.abs(sheet.y + sheet.height - frame.y - frame.height) < 1, 'the last stop reaches the bottom margin')
   }
   await page.setViewportSize({width: 375, height: 667})
   await page.goto(compare + '&layout=guided')

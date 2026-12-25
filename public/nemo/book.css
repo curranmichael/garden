@@ -55,7 +55,7 @@ img { display: block; pointer-events: none }
   overflow: hidden;
   pointer-events: none;
 }
-#stage { position: fixed; pointer-events: auto; touch-action: pinch-zoom }
+#stage { position: fixed; pointer-events: auto; touch-action: pinch-zoom; container-type: size }
 #pages { isolation: isolate }
 #frame {
   position: absolute;
@@ -233,7 +233,7 @@ header button { pointer-events: auto }
 .bookplate {
   position: absolute;
   inset: var(--top) 0 var(--base);
-  width: min(86vw, 129vh, 1570px);
+  width: min(86vw, 129cqh, 1570px);
   margin: auto;
   text-align: center;
   display: flex;
@@ -274,7 +274,7 @@ nav button {
   display: flex;
   align-items: baseline;
   padding: .38em 0;
-  font-size: min(2.2vw, 2.75vh, 29px);
+  font-size: min(2.2vw, 2.75cqh, 29px);
   font-family: Berkshire, Georgia, serif;
   white-space: nowrap;
 }
@@ -338,7 +338,7 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav button { font-size: min(2.45vw, 2.4vh) }
   .bookplate { width: 90vw }
 }
-@media(max-width: 750px), (max-aspect-ratio: 4/5) {
+@media(max-width: 750px) and (orientation:portrait), (max-aspect-ratio: 4/5) {
   :root { --top: 68px; --base: 66px; --gutter: 4vw; --inset: 22px }
   #frame svg { width: 7vmin; height: 7vmin }
   #edition { left: 42%; font-size: 14px }
@@ -367,21 +367,25 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   #edition { font-size: 12px; left: 36% }
 }
 @media(max-height: 710px) and (orientation:portrait) {
-  .bookplate { gap: 1vh }
-  nav button { font-size: min(4.5vw, 2.4vh); padding-block: .28em }
+  .bookplate { gap: 1cqh; bottom: 40px }
+  nav button { font-size: min(4.5vw, 2.4cqh); padding-block: .28em }
 }
-@media(max-height: 560px) and (orientation:landscape) {
+@media(max-height: 640px) and (orientation:landscape) {
   :root { --top: 53px; --base: 52px; --round: 31px; --inset: 18px; --gutter: 7vw }
-  .bookplate { width: 70vw; gap: 1vh }
-  .masthead { max-width: 98vh }
+  .bookplate { width: 76vw; gap: 1cqh; bottom: 20px }
+  .masthead { max-width: 98cqh }
   nav { display: grid; width: 100% }
-  nav button { font-size: min(2.5vw,3.6vh); padding-block: .14em }
+  nav button { font-size: min(2.5vw,3.5cqh); padding-block: .14em }
   nav time { display: none }
-  .byline { font-size: 3.6vh }
+  .byline { font-size: 3.6cqh }
+  #contents span { display: none }
   #turn { --size: 55px }
   #steps span { display: none }
   #previous { padding: 3px; bottom: 10px }
   .begin { font-size: 14px }
+}
+@container (height < 310px) {
+  .cover .begin { display: none }
 }
 .focus {
   position: absolute;
