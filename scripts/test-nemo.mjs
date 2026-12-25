@@ -12,6 +12,7 @@ try {
   page.setDefaultTimeout(5000)
   if (url.startsWith('file:')) await page.context().setOffline(true)
   await page.goto(url)
+  assert.ok(await page.isHidden('.wish'), 'respects reduced motion')
   await page.tap('.begin')
   let stops = 0
   for (let i = 1; i <= 10; i++) {
@@ -60,6 +61,8 @@ try {
   await page.setViewportSize({width: 1366, height: 768})
   await page.emulateMedia({reducedMotion: 'no-preference'})
   await page.reload()
+  await page.click('.moon .wish')
+  await page.waitForSelector('.flight img')
   await page.click('#turn')
   await page.waitForSelector('.sheet')
   await page.waitForSelector('.sheet', {state:'detached'})

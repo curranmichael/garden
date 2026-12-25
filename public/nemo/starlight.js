@@ -139,7 +139,7 @@ function starlight(canvas, pages) {
   }
   function tick(now) {
     frame = requestAnimationFrame(tick)
-    if (now - last < 1000/50) return
+    if (now - last < 16) return
     const dt = Math.min(.05, (now-last)/1000)
     last = now
     time += dt

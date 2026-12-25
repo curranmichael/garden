@@ -136,7 +136,8 @@ header button, .copy button { pointer-events: auto }
 #turn:focus-visible { outline-offset: -5px }
 @media (hover:hover) { #turn:hover { transform: scale(1.18) } }
 #turn:active { transform: scale(1.3) }
-#turn.turning { opacity: 0; pointer-events: none }
+#turn.turning, #stage:has(.sheet) :is(header, #previous) { opacity: 0; pointer-events: none }
+#stage:has(.sheet) header button { pointer-events: none }
 .sheet { filter: drop-shadow(1vmin 1vmin 1.4vmin #07061999) }
 .fold {
   transform-origin: right bottom;
@@ -366,10 +367,11 @@ footer button, #view { font-style: italic; padding: .4em 0; text-decoration: und
   padding: 0;
   border: none;
   outline: none;
+  background: #07132ced;
+  isolation: isolate;
 }
 #reader[open] { display: flex; flex-direction: column }
-.tools { min-height: calc(var(--round) + 24px); padding: 0 4%; font-size: clamp(16px, 2.2vmin, 23px) }
-#readerTitle { margin-right: auto; text-align: left; font-style: italic }
+.tools { min-height: max(66px, 10.5dvh); padding: 0 4%; font-size: clamp(16px, 2.2vmin, 23px) }
 #status { display: none; margin: auto; padding: 1em }
 #hint { position: absolute; translate: 0 50%; width: 100%; font-style: italic; pointer-events: none }
 .loading #hint { display: none }
@@ -382,7 +384,6 @@ footer button, #view { font-style: italic; padding: .4em 0; text-decoration: und
   display: flex;
   flex: auto;
   min-height: 0;
-  background: #060c1dcc;
   overflow: auto;
   overscroll-behavior: contain;
   touch-action: pinch-zoom;
@@ -392,17 +393,53 @@ footer button, #view { font-style: italic; padding: .4em 0; text-decoration: und
 #viewport:is(.zoomed,.tall):active { cursor: grabbing }
 #panel { overflow: hidden; position: relative; margin: auto; flex: none; transform-origin: top left }
 #ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-#highlights { color: var(--gold); padding: 8px 0 }
 body:has(#reader[open]) .player img { animation-play-state: paused }
 #viewport:not(.zoomed,.tall) #panel { cursor: pointer }
 #print { position: relative; width: 100%; height: auto; max-width: none }
 .christmas { --top: #0b2335; --horizon: #1f695f; --light: #ffc567 }
-.christmas .player { top: 53% }
+.christmas .player { top: 53%; container-type: size }
 .christmas .action { margin-top: 1.5em }
 .christmas .bank { width: 64%; bottom: -12% }
 .christmas .copy h2 { margin: .4em auto; max-width: 6em }
 .christmas .copy h2::first-letter { color: #ffd174 }
 .christmas :is(.near, .bank) { filter: saturate(.45) brightness(1.15) }
+.lights {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(100cqw, 125cqh);
+  aspect-ratio: 701 / 561;
+}
+.wish { pointer-events: auto; position: absolute; border-radius: 50% }
+.moon .wish { inset: 0 }
+.moon:has(.wish:hover) { filter: drop-shadow(0 0 25px #ffce6c) }
+.lights > * {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  width: 8%;
+  aspect-ratio: 1;
+  background: radial-gradient(#fffbd3, #ffa70973 26%, transparent 70%);
+  animation: candle 1.7s ease-in-out infinite alternate;
+}
+.lights .wish { width: 16%; min-width: 44px; animation-duration: 2.3s }
+.lights .wish:is(:hover,:focus-visible) { filter: brightness(1.6) }
+@keyframes candle {
+  from { opacity: .53; scale: .78 }
+  to { opacity: 1; scale: 1.2 }
+}
+.flight > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3vmin;
+  height: auto;
+  color: #fff4ae;
+  filter: drop-shadow(0 0 6px #ffd771);
+}
+.flight img { width: 26vmin }
+.still .wish, .still .flight { display: none }
 @media (max-aspect-ratio:9/10) {
   .christmas .copy h2 { font-size: 7vh }
   .christmas .action { margin-top: .6em }
@@ -490,10 +527,6 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
 }
 
 /* The same spread acts as the wings behind the Sunday print. */
-#reader {
-  background: #07132ced;
-  isolation: isolate;
-}
 #reader::backdrop { background: #0003; backdrop-filter: blur(16px) }
 #backdrop {
   position: absolute;
@@ -505,17 +538,15 @@ body:has(#reader[open]) .player img { animation-play-state: paused }
   outline: none;
   font: min(3.7vh,3.4vw) Berkshire,Georgia,serif;
   color: #ffdf9d;
-  margin-right: 0;
+  text-align: left;
 }
 #readerDate { margin-right: auto; color: var(--cream); font-size: .87em; font-style: italic }
-#viewport { background: none }
 #panel {
   outline: 1px solid #e6bd70;
   outline-offset: 4px;
   box-shadow: 0 0 0 3px #46321e, 0 10px 45px #0009;
 }
-.tools { min-height: max(66px, 10.5dvh) }
-#highlights { color: var(--cream); font-style: italic; text-decoration: underline; text-underline-offset: 4px }
+#highlights { padding: 8px 0; font-style: italic; text-decoration: underline; text-underline-offset: 4px }
 #forward:has(span) { display: flex; width: auto; padding: 0 .75em; border-radius: 2em; font-size: 1em; gap: .32em }
 #forward:has(span) svg { width: 1.15em }
 .tools .action { margin: 5px 0 }

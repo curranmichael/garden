@@ -114,7 +114,50 @@ function makePage(i) {
     </div>
     ${lettering(i)}`
   page.querySelector('button').onclick = date ? openReader : () => go(i ? 0 : 1)
+  if (!date) {
+    const wish = document.createElement('button')
+    wish.className = 'wish'
+    wish.ariaLabel = wish.title = 'Make a wish'
+    wish.onclick = () => makeWish(page, wish)
+    if (!i) page.querySelector('.moon').append(wish)
+    else {
+      const lights = document.createElement('div')
+      lights.className = 'lights'
+      // Flames measured on the illustrated tree, including the star at its tip.
+      const flames = [[568,36],[520,69],[617,86],[491,129],[563,143],[655,144],[467,194],[599,220],[672,223]]
+      flames.forEach(([x,y], n) => {
+        const glow = n ? document.createElement('i') : wish
+        glow.style.cssText = `left:${x/701*100}%;top:${y/561*100}%;animation-delay:${-.53*n}s`
+        lights.append(glow)
+      })
+      page.querySelector('.player').append(lights)
+    }
+  }
   return page
+}
+
+// Somnus, from the very first Sunday, comes back for one last ride.
+function makeWish(page, button) {
+  if (!moving || turning || page.querySelector('.flight')) return
+  const box = button.getBoundingClientRect()
+  const x = box.left + box.width / 2, y = box.top + box.height / 2
+  const horizon = innerHeight * (innerWidth < innerHeight*.9 ? .49 : .14)
+  stars.sparkle(x,y)
+  const flight = document.createElement('div')
+  flight.className = 'flight'
+  flight.innerHTML = `<img alt="" src="${asset('somnus.webp')}">` + icon('spark').repeat(18)
+  page.append(flight)
+  const trail = Array.from(flight.children, (piece, i) => {
+    const path = Array.from({length: 31}, (_, j) => {
+      const t = j/30
+      const px = x - (x + innerWidth*.1)*t
+      const py = y + (horizon-y)*Math.sin(t*Math.PI/2) + (i ? Math.cos(i*7)*14 : 0)
+      const k = Math.min(1, t*5) * (1 - .5*t) * (i ? Math.abs(Math.sin(i*3+t*9)) : 1)
+      return { transform: `translate(${px}px,${py}px) translate(-50%,-50%) scale(${i ? k : -k},${k})` }
+    })
+    return piece.animate(path, {duration: 2650, delay: 39*i, fill: 'both'}).finished
+  })
+  Promise.all(trail).then(() => flight.remove())
 }
 
 // Reflect the departing sheet across x + y = width + height − fold.
@@ -176,7 +219,7 @@ async function go(i, pull) {
   prev.hidden = i === 0
   turn.classList.remove('turning')
   turn.setAttribute('aria-label', i === dreams.length - 1 ? 'Back to cover' : 'Turn the page')
-  if (focusAction) next.querySelector('button').focus({preventScroll: true})
+  if (focusAction) next.querySelector('.action').focus({preventScroll: true})
   turning = false
   preload()
 }
@@ -356,7 +399,7 @@ function loading() {
 reader.onclose = () => {
   film?.hide()
   stars.animate(moving)
-  if (!turning) pages.querySelector('button').focus({preventScroll: true})
+  if (!turning) pages.querySelector('.action').focus({preventScroll: true})
 }
 printImage.onload = () => {
   if (!reader.open) return
