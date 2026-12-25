@@ -1,5 +1,5 @@
 // Paper cutouts, measured in pixels of the original newspaper scan.
-// The page stays under the transparent canvas, including every word and gutter.
+// The untouched sheet stays under the canvas. Pausing uncovers the original.
 function inkTheater(canvas, surface) {
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false })
   if (!gl) return
@@ -30,9 +30,22 @@ function inkTheater(canvas, surface) {
     uniform vec4 pose[3];
     in vec2 pixel;
     out vec4 color;
-    uniform float time, strength;
+    uniform float time, strength, presence, fading;
     uniform highp int sunday;
     uniform int stopIndex, effect;
+
+    // Recover density on faded newsprint without whitening the paper.
+    // Compare two mip levels so only strong edges regain a little definition.
+    vec4 paper(vec2 uv) {
+      vec3 rgb = texture(original, uv).rgb;
+      vec3 soft = texture(original, uv, 1.15).rgb;
+      const vec3 weights = vec3(.299,.587,.114);
+      float shadow = 1. - dot(rgb, weights);
+      float edge = dot(rgb-soft, weights);
+      rgb *= 1. - fading*shadow*shadow;
+      rgb += clamp(edge*.32,-.055,.03)*smoothstep(.025,.12,abs(edge));
+      return vec4(rgb,1.);
+    }
     // The three running poses share a footfall, staggered left to right.
     vec2 stride(int stop, int i, vec2 p, vec2 offset, float time) {
       if (stop < 10 || stop > 13 || i == 0 || (stop == 13 && i != 2)) return offset;
@@ -117,7 +130,7 @@ function inkTheater(canvas, surface) {
       float amount = background(mask);
       if (effect == 1) {
         float glow = .5 + .5*sin(2.5*time - pixel.x*.018 + pixel.y*.007);
-        return base + vec4(.47,.36,.17,0.) * glow*glow*amount;
+        return base + vec4(.47,.36,.17,0.) * glow*glow*amount*presence;
       }
       vec2 delta;
       if (effect == 2) {
@@ -128,7 +141,7 @@ function inkTheater(canvas, surface) {
         // A wash of light follows the angle of the printed rain.
         float streak = sin(pixel.x*.077 + pixel.y*.041 - time*9.);
         float glint = pow(.5+.5*streak, 6.) * amount;
-        return base + vec4(.08,.12,.15,0.)*glint;
+        return base + vec4(.08,.12,.15,0.)*glint*presence;
       } else {
         bool left = pixel.x < 900.;
         vec2 pivot = left ? vec2(491.,407.) : vec2(1331.,317.);
@@ -140,13 +153,17 @@ function inkTheater(canvas, surface) {
         float pin = smoothstep(93.,143.,pixel.y)*(1.-hinge)*smoothstep(8.,25.,length(balloon));
         delta = vec2(arm.y,-arm.x)*(left ? -.013 : .016)*wave*pin;
       }
-      vec2 source = uv - delta/size;
+      vec2 source = uv - delta*presence/size;
       if (effect == 4) amount = max(amount,background(texture(masks,source)));
       else amount *= background(texture(masks,source));
-      return mix(base,texture(original,source),amount);
+      return mix(base,paper(source),amount);
     }
     void main() {
       vec2 uv = pixel / size;
+      if (stopIndex == -1) {
+        color = paper(uv);
+        return;
+      }
       // The umbrella's rain stops at the L-shaped edge of the waking inset.
       if (effect == 3 && uv.x >= .764 && uv.y >= .805) discard;
       vec4 mask = texture(masks, uv);
@@ -168,7 +185,7 @@ function inkTheater(canvas, surface) {
           float hinge = smoothstep(20.,260.,-arm.y);
           offset = hinge*(.3*offset + vec2(arm.y,-arm.x)*.021*sin(time*1.7));
         }
-        from[i] = uv - offset*edge/size;
+        from[i] = uv - offset*edge*presence/size;
         vec2 p = from[i]*size;
         float mask = texture(masks, from[i])[i];
         bool inside = all(greaterThan(p,panel.xy)) && all(lessThan(p,panel.zw));
@@ -177,10 +194,10 @@ function inkTheater(canvas, surface) {
       if (effect != 4 && mask.a + dot(coverage,vec3(1.)) < .002) discard;
       // At a vacated edge the inverse motion lands just outside the old
       // silhouette. Extend that adjacent patch of print into the narrow gap.
-      color = texture(original, uv);
+      color = paper(uv);
       if (effect != 0) color = scenery(uv,mask,color);
       for(int i=0; i<3; i++) {
-        vec4 ink = texture(original, from[i]);
+        vec4 ink = paper(from[i]);
         color = mix(color, ink, coverage[i] + below[i]*max(0.,1.-dot(coverage,vec3(1.))));
       }
     }
@@ -191,6 +208,7 @@ function inkTheater(canvas, surface) {
   const uniform = name => gl.getUniformLocation(program, name)
   const panel = uniform('panel'), pose = uniform('pose'), center = uniform('center')
   const windowRect = uniform('windowRect'), clock = uniform('time')
+  const presence = uniform('presence')
   const stopIndex = uniform('stopIndex'), effect = uniform('effect'), strength = uniform('strength')
   const textures = [gl.createTexture(), gl.createTexture()]
   gl.uniform1i(uniform('masks'), 1)
@@ -216,9 +234,14 @@ function inkTheater(canvas, surface) {
 
   function mount(image, date) {
     scenes = []
+    time = 0
     picture = image.parentElement
     view = image.closest('.print, .masthead')
     gl.uniform1i(uniform('sunday'), Number(date.replaceAll('-','')))
+    // The darkest half-percent of the bed and gate scans measures 59
+    // and 54 out of 255. Leave the strong blacks of the earlier sheets alone.
+    const fading = {'1908-07-26':.69, '1906-03-04':.61, '1905-12-03':.21, '1905-12-17':.17}
+    gl.uniform1f(uniform('fading'), fading[date] || 0)
     const rows = cutouts[date]
     if (!rows) return
     const matte = document.createElement('canvas')
@@ -283,12 +306,23 @@ function inkTheater(canvas, surface) {
         // The rain wraps above the final inset.
         rect.splice(0,4,w*l/100,h*t/100,layer === 3 && stop === 5 ? w : w*r/100,h*b/100)
       }
-      scenes.push({ stop, rect, pivots, roles, layer, moves: new Float32Array(12) })
+      scenes.push({stop, rect, pivots, roles, layer, moves:new Float32Array(12), weight:0})
     }
     outline.remove()
     gl.uniform2f(uniform('size'), w, h)
     upload(0, image)
     upload(1, matte)
+  }
+
+  // A gesture in the first panel sets up the answer in the second.
+  // Cue each actor on entry, so the reader can set the pace between moves.
+  function focus(first, last) {
+    for (const shot of scenes) {
+      const n = shot.stop+1
+      const active = first <= n && n <= last
+      if (active && !shot.active) shot.start = time + (n-first)*.46
+      shot.active = active
+    }
   }
 
   function draw(now) {
@@ -308,7 +342,7 @@ function inkTheater(canvas, surface) {
     const width = box.width*w/sheet.width, height = box.height*h/sheet.height
     const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(box.width*box.height)))
     // Reuse the drawing buffer through small changes during a guided pan.
-    const bufferSize = n => Math.ceil(n*density/96)*96
+    const bufferSize = n => Math.round(n*density)
     const cw = bufferSize(box.width), ch = bufferSize(box.height)
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw
@@ -318,19 +352,24 @@ function inkTheater(canvas, surface) {
     const css = `left:${100*u/w}%;top:${100*v/h}%;width:${100*width/w}%;height:${100*height/h}%`
     if (lastView !== css) canvas.style.cssText = lastView = css
     gl.uniform4f(windowRect,u,v,width,height)
-    gl.uniform1f(clock,time)
-    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.uniform4f(panel,u,v,u+width,v+height)
+    gl.uniform1i(stopIndex,-1)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     for (const shot of scenes) {
+      const elapsed = time-shot.start
+      if (shot.active && elapsed >= 0) shot.weight = Math.min(1,shot.weight+dt*3)
+      else shot.weight = Math.max(0,shot.weight-dt*5)
+      if (!shot.weight) continue
       const [l,t,r,b] = shot.rect
       if (r<u || b<v || l>u+width || t>v+height) continue
       const moves = shot.moves
       shot.roles.forEach((role, i) => {
-        // Follow the direction of reading. Identical gestures are a beat
-        // apart across gutters but move together within a panel.
-        const phase = time - shot.stop*.55 - shot.roles.indexOf(role)*.7
+        const phase = elapsed - shot.roles.indexOf(role)*.7
         const [dx,dy,rotation=0,squash=0,depth=1] = perform(role, phase)
         moves.set([dx+x*depth*8, dy+y*depth*5, rotation, squash], i*4)
       })
+      gl.uniform1f(presence,shot.weight)
+      gl.uniform1f(clock,elapsed)
       gl.uniform1i(stopIndex, shot.stop)
       gl.uniform1i(effect, shot.layer)
       if (shot.layer === 2) gl.uniform1f(strength, shot.stop >= 4 && shot.stop <= 6 ? 1.5 : .65)
@@ -353,7 +392,7 @@ function inkTheater(canvas, surface) {
     draw(performance.now())
   }
   canvas.onwebglcontextlost = hide
-  return { mount, show, hide }
+  return { mount, focus, show, hide }
 }
 
 // The last parameter sets the parallax depth. Layers closer to the reader

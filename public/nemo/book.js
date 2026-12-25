@@ -95,7 +95,7 @@ async function makePage(i) {
   try { await scan.decode() } catch { return }
   if (date) {
     article.dataset.date = date
-    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"></div><div class="focus" hidden></div></div></div></div>'
+    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"><svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/></svg></div></div></div></div>'
   } else {
     const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
     article.innerHTML = `<div class="bookplate">
@@ -109,7 +109,7 @@ async function makePage(i) {
     }
   }
   scan.className = 'scan'
-  article.querySelector('.picture').append(scan)
+  article.querySelector('.picture').prepend(scan)
   return {article, source, scan}
 }
 
@@ -127,6 +127,7 @@ async function go(i, pull, anchor = 1) {
   pages.append(article)
   const next = article.dataset.date && compose(article, anchor)
   if (page) {
+    reader?.settle()
     page.inert = true
     turn.classList.add('turning')
     if (moving) await flip(i < current ? article : page, i < current, pull)
@@ -153,12 +154,14 @@ async function go(i, pull, anchor = 1) {
   scan.after(ink)
   if (film && !scan.src.startsWith('file:')) {
     film.mount(scan, source)
+    film.focus(...(reader?.range || [1,1]))
     if (moving) film.show()
   }
 }
 
 window.addEventListener('resize', () => {
   if (!reader || turning) return
+  reader.settle()
   reader = compose(page, reader.position)
   reader.mount()
 })
@@ -184,7 +187,7 @@ function setMotion(enabled) {
   motion.title = enabled ? 'Pause motion' : 'Play motion'
   document.body.classList.toggle('still', !enabled)
   if (enabled) film?.show()
-  else film?.hide()
+  else { reader?.settle(); film?.hide() }
 }
 setMotion(moving)
 motion.onclick = () => setMotion(!moving)
@@ -197,7 +200,7 @@ stage.addEventListener('pointerdown', e => {
   draggedCorner = false
   const print = e.target.closest('.print')
   touch = {x:e.clientX, y:e.clientY, corner, print, id:e.pointerId}
-  if (print) {
+  if (print && reader?.enlarged) {
     touch.scroll = [print.scrollLeft, print.scrollTop]
   }
   // Leave taps on the corner to the native button click, including touch.
@@ -210,6 +213,9 @@ stage.addEventListener('pointermove', e => {
   if (touch.scroll && e.pointerType === 'mouse') {
     touch.print.scrollTo(touch.scroll[0] + dx, touch.scroll[1] + dy)
   }
+  if (touch.print && !touch.scroll && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+    if (reader.drag(dx)) touch.scrub = true
+  }
   if (!touch.corner || !moving) return
   const drag = Math.max(0, dx, dy)
   touch.distance = turn.offsetWidth + drag
@@ -220,13 +226,17 @@ stage.addEventListener('pointermove', e => {
 })
 stage.addEventListener('lostpointercapture', e => {
   if (touch?.id !== e.pointerId) return
+  if (touch.scrub) reader.moveBy(0)
   touch.released = true
   touch = null
 })
 stage.addEventListener('pointerup', e => {
   if (touch?.id !== e.pointerId || touch.corner) return
   const dx = e.clientX - touch.x, dy = e.clientY - touch.y
-  if (Math.hypot(dx,dy) <= 9) {
+  if (touch.scrub) {
+    touch.scrub = false
+    reader.moveBy(Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) ? -Math.sign(dx) : 0)
+  } else if (Math.hypot(dx,dy) <= 9) {
     if (touch.print) reader?.magnify(e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
     follow(dx < 0 ? 1 : -1)
