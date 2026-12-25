@@ -146,7 +146,8 @@ async function go(i, pull, anchor = 1) {
   }
   current = i
   page = article
-  reader = next
+  // A phone can rotate while the incoming page is still under the fold.
+  reader = next && !next.fits ? compose(page, anchor, true) : next
   page.inert = false
   turn.classList.remove('turning')
   prev.hidden = !i

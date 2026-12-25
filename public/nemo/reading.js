@@ -162,7 +162,7 @@ function compose(page, anchor, opening = false) {
   const ranges = groups[date][narrow ? 'narrow' : 'wide']
   const count = ranges.length
   let step = ranges.findIndex(([,last]) => last >= anchor)
-  let enlarged = false, animate, route, closeUp
+  let enlarged = false, animate, route, closeUp, view
   print.classList.remove('zoomed')
   picture.style.width = w + 'px'
   const [before,after,bridge] = picture.querySelectorAll('.focus path')
@@ -178,7 +178,9 @@ function compose(page, anchor, opening = false) {
   }
   const frames = ranges.map(([first,last]) => frame(aperture(date, first, last)))
 
-  function paint({width, height, cx, cy, scale, blend=0}, scrollable = false) {
+  function paint(camera, scrollable = false) {
+    view = camera
+    const {width, height, cx, cy, scale, blend=0} = camera
     const fw = Math.min(width,w*scale), fh = Math.min(height,h*scale)
     const x = clamp(cx*scale-fw/2,0,w*scale-fw)
     const y = clamp(cy*scale-fh/2,0,h*scale-fh)
@@ -237,12 +239,18 @@ function compose(page, anchor, opening = false) {
   }
 
   function connect(i) {
+    const interrupted = !!animate
     animate = null
-    if (route && [route.from,route.to].includes(i) && [route.from,route.to].includes(step)) return
     const from = Math.min(step,i), to = Math.max(step,i)
+    if (route?.from === from && route.to === to) return
+    // A second tap during a move continues from the current camera position.
+    // A reversal on the same path simply runs the existing move backwards.
+    const start = interrupted && step === from ? view : frames[from]
+    const finish = interrupted && step === to ? view : frames[to]
     const next = ranges[to][0]
-    const kind = to-from === 1 ? sequences[date].links[next] || 'pan' : 'return'
-    route = {from,to,kind,points:matches[date]?.[next],time:step === from ? 0 : 1}
+    const link = to-from === 1 ? sequences[date].links[next] || 'pan' : 'return'
+    route = {from,to,start,finish,kind:interrupted ? 'pan' : link,
+      points:matches[date]?.[next],time:step === from ? 0 : 1}
     before.setAttribute('d',frames[from].path)
     after.setAttribute('d',frames[to].path)
     // Light the shared stretch of paper, keeping unrelated rows in shade.
@@ -252,8 +260,8 @@ function compose(page, anchor, opening = false) {
 
   function seek(time) {
     route.time = time
-    const {from,to,kind,points} = route
-    const camera = travel(frames[from],frames[to],kind,time,points,width)
+    const {from,to,start,finish,kind,points} = route
+    const camera = travel(start,finish,kind,time,points,width)
     film?.focus(...ranges[camera.blend < .5 ? from : to])
     paint(camera)
   }
@@ -266,7 +274,8 @@ function compose(page, anchor, opening = false) {
     }
     connect(next)
     const fraction = clamp(Math.abs(dx)/Math.min(490,width*.74),0,1)
-    seek(dx > 0 ? fraction : 1-fraction)
+    route.grab ??= route.time
+    seek(mix(route.grab,dx > 0 ? 1 : 0,fraction))
     return true
   }
   function move(i) {
@@ -276,6 +285,7 @@ function compose(page, anchor, opening = false) {
     anchor = ranges[step][0]
     update()
     if (!route) return settle()
+    route.grab = null
     const end = step === route.to ? 1 : 0
     const start = route.time
     tween(duration[route.kind]*Math.abs(end-start), p => seek(mix(start,end,p)))
@@ -333,6 +343,12 @@ function compose(page, anchor, opening = false) {
     tween(320,glide)
     update()
   }
-  return { mount, magnify, settle, drag, moveBy: n => move(step+n), get range() { return ranges[step] },
-    get animate() { return animate }, get position() { return anchor }, get enlarged() { return enlarged } }
+  return {
+    mount, magnify, settle, drag, moveBy: n => move(step+n),
+    get fits() { return width === folio.clientWidth && height === folio.clientHeight },
+    get range() { return ranges[step] },
+    get animate() { return animate },
+    get position() { return anchor },
+    get enlarged() { return enlarged },
+  }
 }
