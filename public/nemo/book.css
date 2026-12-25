@@ -49,7 +49,7 @@ svg {
 }
 .symbols { position: absolute; width: 0; height: 0 }
 img { display: block; pointer-events: none }
-#stage, #pages, .page, .sheet, .fold, .page::after {
+#stage, #pages, .page, .turning-page, .fold, .page::after {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -139,9 +139,9 @@ header button { pointer-events: auto }
 #turn:focus-visible { outline-offset: -5px }
 @media (hover:hover) { #turn:hover { transform: scale(1.18) } }
 #turn:active { transform: scale(1.3) }
-#turn.turning, #stage:has(.sheet) :is(header, #previous, #steps) { opacity: 0; pointer-events: none }
-#stage:has(.sheet) header button { pointer-events: none }
-.sheet { filter: drop-shadow(1vmin 1vmin 1.4vmin #07061999) }
+#turn.turning, #stage:has(.turning-page) :is(header, #previous, #steps) { opacity: 0; pointer-events: none }
+#stage:has(.turning-page) header button { pointer-events: none }
+.turning-page { filter: drop-shadow(1vmin 1vmin 1.4vmin #07061999) }
 .fold {
   transform-origin: right bottom;
   background: repeating-linear-gradient(135deg,#824e0908 0 1px,transparent 1px 3px),
@@ -156,9 +156,11 @@ header button { pointer-events: auto }
 }
 
 .page {
+  isolation: isolate;
   background: radial-gradient(ellipse at 50% 30%, #203b54, #10223b 59%, #081526);
 }
 .page::after {
+  z-index: -1;
   content: '';
   opacity: .14;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");

@@ -1,4 +1,4 @@
-// Rigid paper cutouts, measured in pixels of the original newspaper scan.
+// Paper cutouts, measured in pixels of the original newspaper scan.
 // The page stays under the transparent canvas, including every word and gutter.
 function inkTheater(canvas, surface) {
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false })
@@ -13,12 +13,12 @@ function inkTheater(canvas, surface) {
   }
   shader(gl.VERTEX_SHADER, `
     uniform vec4 panel;
-    uniform vec2 size;
+    uniform vec4 windowRect;
     out vec2 pixel;
     void main() {
       vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
       pixel = mix(panel.xy, panel.zw, corner);
-      vec2 p = pixel / size;
+      vec2 p = (pixel-windowRect.xy) / windowRect.zw;
       gl_Position = vec4(p * vec2(2.,-2.) + vec2(-1.,1.),0.,1.);
     }
   `)
@@ -30,9 +30,80 @@ function inkTheater(canvas, surface) {
     uniform vec4 pose[3];
     in vec2 pixel;
     out vec4 color;
+    uniform float time, strength;
+    uniform int walk, effect;
+    // The three running poses share a footfall, staggered left to right.
+    vec2 stride(int stop, int i, vec2 p, vec2 offset, float time) {
+      if (stop < 10 || stop > 13 || i == 0 || (stop == 13 && i != 2)) return offset;
+      float beat = 3.1*time - .95*float(stop-10);
+      float swing = sin(beat), load = cos(beat);
+      float lift = max(load, 0.);
+      if (stop == 13) return smoothstep(1410.,1770.,p.y)*vec2(8.*swing,-13.*lift*lift);
+
+      // Drop briefly into each step. The folded knees swing clear of the planted feet.
+      vec2 bed = .2*offset + vec2(4.*swing, 10.*load*load*load*load - 4.);
+      bed *= .55 + .45*smoothstep(1240.,1320.,p.y);
+      if (i == 2) {
+        float fold = smoothstep(1505.,stop == 10 ? 1700. : 1590.,p.y);
+        float toe = smoothstep(stop == 10 ? 1740. : 1620.,stop == 10 ? 1910. : 1760.,p.y);
+        float reach = mix(-9., stop == 10 ? -5. : 6., toe);
+        return mix(bed, vec2(reach*swing,-10.*lift*lift),fold);
+      }
+      float mid = stop == 10 ? 165. : stop == 11 ? 558. : 885.;
+      float side = smoothstep(mid-36.,mid+36.,p.x);
+      float floorY = stop == 10 ? 2070. : stop == 11 ? mix(2210.,1800.,side) : 1850.;
+      float leg = smoothstep(1460.,floorY,p.y);
+      float bend = mix(-1.,.65,side)*(.9*swing+.4*load);
+      vec2 motion = (1.-leg)*bed + vec2(43.*leg*(1.-leg)*bend,0.);
+      if (stop == 12) {
+        motion.x *= 1. - .86*side*smoothstep(1430.,1540.,p.y)*(1.-smoothstep(1550.,1660.,p.y));
+        motion += smoothstep(1840.,1950.,p.y)*vec2(-9.*bend,-8.*lift*lift);
+      }
+      return motion;
+    }
+
+    // The fourth matte channel holds only the original sky, sea or wings.
+    float background(vec4 mask) {
+      return max(0., mask.a - dot(mask.rgb,vec3(1.)));
+    }
+    vec4 scenery(vec2 uv, vec4 mask, vec4 base) {
+      float amount = background(mask);
+      if (effect == 1) {
+        float glow = .5 + .5*sin(2.5*time - pixel.x*.018 + pixel.y*.007);
+        return base + vec4(.47,.36,.17,0.) * glow*glow*amount;
+      }
+      vec2 delta;
+      if (effect == 2) {
+        float a = sin(.051*pixel.y - time*1.6 + pixel.x*.011);
+        float b = sin(.026*pixel.x + time*2.3 + pixel.y*.012);
+        delta = strength * vec2(3.*a, 2.7*b + 1.25*a);
+      } else if (effect == 3) {
+        // A wash of light follows the angle of the printed rain.
+        float streak = sin(pixel.x*.077 + pixel.y*.041 - time*9.);
+        float glint = pow(.5+.5*streak, 6.) * amount;
+        return base + vec4(.08,.12,.15,0.)*glint;
+      } else {
+        bool left = pixel.x < 900.;
+        vec2 pivot = left ? vec2(491.,407.) : vec2(1331.,317.);
+        vec2 arm = pixel-pivot;
+        float beat = mod(time + (left ? .1 : 0.), 4.8);
+        float wave = sin(beat*6.)*sin(beat*6.)*(1.-smoothstep(.68,1.22,beat));
+        float hinge = left ? smoothstep(418.,452.,pixel.y) : smoothstep(223.,278.,pixel.y);
+        vec2 balloon = max(abs(pixel-vec2(657.,217.))-vec2(52.,43.),0.);
+        float pin = smoothstep(93.,143.,pixel.y)*(1.-hinge)*smoothstep(8.,25.,length(balloon));
+        delta = vec2(arm.y,-arm.x)*(left ? -.013 : .016)*wave*pin;
+      }
+      vec2 source = uv - delta/size;
+      if (effect == 4) amount = max(amount,background(texture(masks,source)));
+      else amount *= background(texture(masks,source));
+      return mix(base,texture(original,source),amount);
+    }
     void main() {
       vec2 uv = pixel / size;
-      vec3 below = texture(masks, uv).rgb;
+      // The umbrella's rain stops at the L-shaped edge of the waking inset.
+      if (effect == 3 && uv.x >= .764 && uv.y >= .805) discard;
+      vec4 mask = texture(masks, uv);
+      vec3 below = mask.rgb;
       vec2 border = min(pixel-panel.xy,panel.zw-pixel);
       float edge = smoothstep(1.,18.,min(border.x,border.y));
       vec3 coverage;
@@ -42,19 +113,21 @@ function inkTheater(canvas, surface) {
         vec2 local = pixel - center[i];
         vec2 offset = m.xy + vec2(local.y, -local.x)*m.z;
         offset.y += local.y*m.w;
+        if (walk >= 10) offset = stride(walk,i,pixel,offset,time);
         from[i] = uv - offset*edge/size;
         vec2 p = from[i]*size;
         float mask = texture(masks, from[i])[i];
         bool inside = all(greaterThan(p,panel.xy)) && all(lessThan(p,panel.zw));
         coverage[i] = inside ? mask : 0.;
       }
-      if (dot(below + coverage, vec3(1.)) < .002) discard;
+      if (effect != 4 && mask.a + dot(coverage,vec3(1.)) < .002) discard;
       // At a vacated edge the inverse motion lands just outside the old
       // silhouette. Extend that adjacent patch of print into the narrow gap.
       color = texture(original, uv);
+      if (effect != 0) color = scenery(uv,mask,color);
       for(int i=0; i<3; i++) {
         vec4 ink = texture(original, from[i]);
-        color = mix(color, ink, max(coverage[i], below[i]*(1.-dot(coverage,vec3(1.)))));
+        color = mix(color, ink, coverage[i] + below[i]*max(0.,1.-dot(coverage,vec3(1.))));
       }
     }
   `)
@@ -63,7 +136,8 @@ function inkTheater(canvas, surface) {
   gl.useProgram(program)
   const uniform = name => gl.getUniformLocation(program, name)
   const panel = uniform('panel'), pose = uniform('pose'), center = uniform('center')
-  const size = uniform('size')
+  const windowRect = uniform('windowRect'), clock = uniform('time')
+  const walk = uniform('walk'), effect = uniform('effect'), strength = uniform('strength')
   const textures = [gl.createTexture(), gl.createTexture()]
   gl.uniform1i(uniform('masks'), 1)
   function upload(slot, source) {
@@ -77,6 +151,7 @@ function inkTheater(canvas, surface) {
     gl.generateMipmap(gl.TEXTURE_2D)
   }
 
+  let picture, view, w, h, walking, lastView
   let scenes = [], frame, time = 0, last = 0
   let x = 0, y = 0, aimX = 0, aimY = 0
   surface.addEventListener('pointermove', e => {
@@ -87,11 +162,14 @@ function inkTheater(canvas, surface) {
 
   function mount(image, date) {
     scenes = []
+    picture = image.parentElement
+    view = image.closest('.print, .masthead')
+    walking = date === '1908-07-26'
     const rows = cutouts[date]
     if (!rows) return
     const matte = document.createElement('canvas')
-    const w = matte.width = image.naturalWidth
-    const h = matte.height = image.naturalHeight
+    w = matte.width = image.naturalWidth
+    h = matte.height = image.naturalHeight
     const ctx = matte.getContext('2d')
     // Include the ink on both sides of the tracing so the old outline
     // doesn't remain on the paper when a character moves.
@@ -100,6 +178,7 @@ function inkTheater(canvas, surface) {
     const outline = document.createElementNS('http://www.w3.org/2000/svg','path')
     document.querySelector('.symbols').append(outline)
     for (const [key, paths] of Object.entries(rows)) {
+      if (key !== '1' && view.matches('.masthead')) continue
       const [l,t,r,b] = panels[date][key-1]
       let left = w, top = h, right = 0, bottom = 0
       const pivots = new Float32Array(6)
@@ -124,10 +203,36 @@ function inkTheater(canvas, surface) {
         Math.max(w*l/100, left-24), Math.max(h*t/100, top-24),
         Math.min(w*r/100, right+24), Math.min(h*b/100, bottom+24),
       ]
-      scenes.push({ stop: Number(key)-1, rect, pivots, roles, moves: new Float32Array(12) })
+      // Opaque black behind the actors gives us one more independent mask
+      // in the alpha channel of the same texture.
+      const stop = Number(key)-1
+      const extra = atmosphere[date]?.[key]
+      let layer = 0
+      if (extra) {
+        ctx.save()
+        ctx.globalCompositeOperation = 'destination-over'
+        ctx.fillStyle = 'black'
+        layer = date === '1905-10-15' ? 1 : date === '1905-11-05' ? 2 : stop ? 3 : 4
+        if (layer === 1) {
+          // Stop each halo at the rule above the printed caption.
+          const sky = [1540,1540,1936,1936,2316,2316][stop-5]
+          for (const [x,y,radius] of extra) {
+            const d = Math.min(2*radius + 6, sky-y, x-w*l/100, w*r/100-x)
+            const glow = ctx.createRadialGradient(x,y,0,x,y,d)
+            glow.addColorStop(0,'black')
+            glow.addColorStop(1,'transparent')
+            ctx.fillStyle = glow
+            ctx.fillRect(x-d,y-d,d*2,d*2)
+          }
+        } else ctx.fill(new Path2D(extra), 'evenodd')
+        ctx.restore()
+        // The rain wraps above the final inset.
+        rect.splice(0,4,w*l/100,h*t/100,layer === 3 && stop === 5 ? w : w*r/100,h*b/100)
+      }
+      scenes.push({ stop, rect, pivots, roles, layer, moves: new Float32Array(12) })
     }
     outline.remove()
-    gl.uniform2f(size, w, h)
+    gl.uniform2f(uniform('size'), w, h)
     upload(0, image)
     upload(1, matte)
   }
@@ -140,14 +245,37 @@ function inkTheater(canvas, surface) {
     time += dt
     x += (aimX-x)*dt*7
     y += (aimY-y)*dt*7
+    // The texture stays in original coordinates. Only draw the part on
+    // screen, even when a single panel has been enlarged four times.
+    const box = view.getBoundingClientRect()
+    const sheet = picture.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    const u = (box.x-sheet.x)*w/sheet.width, v = (box.y-sheet.y)*h/sheet.height
+    const width = box.width*w/sheet.width, height = box.height*h/sheet.height
+    const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(box.width*box.height)))
+    const cw = Math.round(box.width*density), ch = Math.round(box.height*density)
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw
+      canvas.height = ch
+      gl.viewport(0,0,cw,ch)
+    }
+    const css = `left:${100*u/w}%;top:${100*v/h}%;width:${100*width/w}%;height:${100*height/h}%`
+    if (lastView !== css) canvas.style.cssText = lastView = css
+    gl.uniform4f(windowRect,u,v,width,height)
+    gl.uniform1f(clock,time)
     gl.clear(gl.COLOR_BUFFER_BIT)
     for (const shot of scenes) {
+      const [l,t,r,b] = shot.rect
+      if (r<u || b<v || l>u+width || t>v+height) continue
       const moves = shot.moves
       shot.roles.forEach((role, i) => {
         const phase = time + shot.stop*.55 + shot.roles.indexOf(role)*.7
         const [dx,dy,rotation=0,squash=0,depth=1] = perform(role, phase)
         moves.set([dx+x*depth*8, dy+y*depth*5, rotation, squash], i*4)
       })
+      gl.uniform1i(walk, walking ? shot.stop : -1)
+      gl.uniform1i(effect, shot.layer)
+      if (shot.layer === 2) gl.uniform1f(strength, shot.stop >= 4 && shot.stop <= 6 ? 1.5 : .65)
       gl.uniform4fv(panel, shot.rect)
       gl.uniform2fv(center, shot.pivots)
       gl.uniform4fv(pose, moves)
@@ -162,16 +290,10 @@ function inkTheater(canvas, surface) {
   function show() {
     hide()
     if (!scenes.length || gl.isContextLost()) return
-    const image = canvas.previousElementSibling
-    const scale = Math.min(1.5, devicePixelRatio * image.clientWidth / image.naturalWidth)
-    canvas.width = Math.round(image.naturalWidth * scale)
-    canvas.height = Math.round(image.naturalHeight * scale)
-    gl.viewport(0, 0, canvas.width, canvas.height)
     canvas.hidden = false
     last = 0
     draw(performance.now())
   }
-  new ResizeObserver(() => { if (!canvas.hidden) show() }).observe(canvas)
   canvas.onwebglcontextlost = hide
   return { mount, show, hide }
 }

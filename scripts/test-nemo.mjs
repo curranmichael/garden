@@ -12,38 +12,49 @@ try {
   page.setDefaultTimeout(5000)
   if (url.startsWith('file:')) await page.context().setOffline(true)
   await page.goto(url)
-  assert.equal(await page.locator('#audio, #reader').count(), 0)
+  const nav = page.locator('.page.cover:not([inert]) nav button:visible')
+  await nav.first().waitFor()
+  assert.equal(await page.locator('#audio, #reader, .player, blockquote').count(), 0)
   assert.equal(await page.getAttribute('#motion', 'aria-pressed'), 'false')
-  const nav = page.locator('.bed nav button:visible')
-  const stories = await page.evaluate(() => dreams.filter(d => d.date))
+  const {stories, panels, cutouts, groups} = await page.evaluate(() =>
+    ({stories: dreams.filter(d => d.date), panels, cutouts, groups}))
   assert.equal(stories.length, 10)
-  assert.deepEqual(await nav.evaluateAll(list => list.map(b => b.lastChild.textContent.trim())), stories.map(d => d.title))
+  assert.deepEqual(await nav.evaluateAll(list => list.map(b => ({
+    title: b.querySelector('small').nextSibling.textContent.trim(), date: b.querySelector('time').dateTime,
+  }))), stories.map(({title,date}) => ({title,date})))
   for (const button of await nav.all()) await button.tap({trial: true})
 
-  const validPanels = await page.evaluate(() => dreams.filter(d => d.date).flatMap(({date}) =>
-    panels[date].map(([l,t,r,b], i) => {
+  assert.equal(stories.flatMap(d => panels[d.date]).length, 120)
+  for (const {date} of stories) {
+    panels[date].forEach(([l,t,r,b], i) => {
       const paths = cutouts[date][i+1]
-      return l >= 0 && l < r && r <= 100 && t >= 0 && t < b && b <= 100 &&
-        paths?.length && paths.every(([role, path]) => role && path.startsWith('M'))
+      assert.ok(0 <= l && l < r && r <= 100 && 0 <= t && t < b && b <= 100, date)
+      assert.ok(paths?.length && paths.every(([role, path]) => role && path.startsWith('M')), date)
     })
-  ))
-  assert.equal(validPanels.length, 120)
-  assert.ok(validPanels.every(Boolean), 'every panel has bounds and an animation mask')
+    for (const size of ['wide','narrow']) {
+      let next = 1
+      for (const [first,last] of groups[date][size]) {
+        assert.ok(first === next && last >= first, date + ' ' + size)
+        next = last + 1
+      }
+      assert.equal(next - 1, panels[date].length, date + ' ' + size)
+    }
+  }
 
-  const scan = page.locator('.page.comic .print img.scan')
+  const scan = page.locator('.page.comic:not([inert]) .print .picture img.scan')
   async function spread(i) {
-    const {title, words, date} = stories[i-1]
-    const comic = page.locator('.page.comic:not([inert])').filter({hasText: words})
+    const {title, date} = stories[i-1]
+    const comic = page.locator(`.page.comic[data-date="${date}"]:not([inert])`)
     await comic.waitFor()
-    assert.ok(await comic.locator('.player img').isVisible(), title)
+    assert.equal(await comic.locator('.player, blockquote').count(), 0)
+    assert.equal(await comic.locator('.print .picture #ink').count(), 1)
     assert.ok((await scan.getAttribute('alt')).includes(title), title)
-    assert.equal(await comic.locator('blockquote').innerText(), '“' + words.toLowerCase() + '”')
     const print = await comic.locator('.print').boundingBox()
     assert.ok(print.width > 200 && print.height > 180 && print.y + 180 <= page.viewportSize().height, title)
     assert.ok(await scan.evaluate(async (img, file) => {
       await img.decode()
       return (img.src.endsWith(file) || img.src === window.bookFiles?.[file]) &&
-        img.naturalWidth >= 1600 && img.naturalHeight >= 2300 && img.width >= 200
+        img.naturalWidth >= 1600 && img.naturalHeight >= 2300 && img.getBoundingClientRect().width >= 200
     }, 'sundays/' + date + '.jpg'), title)
   }
 
@@ -54,9 +65,11 @@ try {
     if (i === 1) {
       const {width} = await scan.boundingBox()
       await scan.tap()
-      await page.waitForFunction(w => document.querySelector('.print.zoomed .scan')?.width > w, width)
+      assert.ok((await scan.boundingBox()).width > width)
+      assert.equal(await page.getAttribute('#zoom', 'aria-pressed'), 'true')
       await page.tap('#zoom')
       await page.waitForSelector('.print:not(.zoomed)')
+      assert.equal((await scan.boundingBox()).width, width)
       await page.tap('#turn')
     } else if (i === 2) {
       await page.mouse.move(305, 175)
@@ -65,7 +78,7 @@ try {
       await page.mouse.up()
     } else await page.keyboard.press('ArrowRight')
   }
-  await page.tap('.christmas .action')
+  await page.tap('.page.ending:not([inert]) .begin')
   await nav.nth(7).tap()
   await spread(8)
   await page.tap('#previous')
@@ -76,7 +89,7 @@ try {
   await nav.last().tap()
   await spread(10)
   await page.tap('#turn')
-  await page.waitForSelector('.christmas')
+  await page.waitForSelector('.page.ending:not([inert])')
   await page.tap('#contents')
   await nav.first().waitFor()
 
@@ -84,7 +97,7 @@ try {
   await page.tap('#motion')
   assert.equal(await page.getAttribute('#motion', 'aria-pressed'), 'true')
   await page.click('#turn')
-  await page.waitForSelector('.sheet')
+  await page.waitForSelector('.turning-page')
   await spread(1)
   if (await scan.evaluate(img => img.src.startsWith('file:'))) assert.ok(await page.isHidden('#ink'))
   else {
@@ -98,14 +111,45 @@ try {
   await page.mouse.move(1346, 748)
   await page.mouse.down()
   await page.mouse.move(1040, 495, {steps: 5})
-  await page.waitForSelector('.sheet .print.zoomed')
+  await page.waitForSelector('.turning-page .print.zoomed')
   assert.deepEqual(await paper.evaluate(p => [p.scrollLeft, p.scrollTop]), position)
   await page.mouse.up()
   await spread(2)
   await page.click('#motion')
   assert.ok(await page.isHidden('#ink'))
+
+  const compare = url + '?compare&comic=8&panel=13'
+  await page.goto(compare)
+  await spread(8)
+  assert.equal(await page.inputValue('#sample'), '8')
+  await page.click('[data-layout=sheet]')
+  assert.ok(await page.isHidden('#steps'))
+  await page.tap('#zoom')
+  await page.waitForSelector('.print.sheet.zoomed')
+  await page.tap('#zoom')
+  for (const layout of ['rows', 'guided']) {
+    await page.click(`[data-layout=${layout}]`)
+    const print = page.locator('.print.' + layout)
+    const marks = page.locator('#marks button:visible')
+    const current = page.locator('#marks [aria-current=step]')
+    assert.ok(await print.isVisible() && await marks.count() >= 2, layout)
+    await marks.first().click()
+    assert.ok(await page.isDisabled('#back'))
+    const top = (await scan.boundingBox()).y
+    await page.click('#ahead')
+    assert.equal(await current.getAttribute('aria-label'), await marks.nth(1).getAttribute('aria-label'))
+    assert.ok((await scan.boundingBox()).y < top, layout)
+    await page.click('#back')
+    assert.equal((await scan.boundingBox()).y, top)
+  }
+  await page.setViewportSize({width: 375, height: 667})
+  await page.goto(compare + '&layout=guided')
+  await spread(8)
+  const narrow = groups[stories[7].date].narrow
+  assert.equal(await page.locator('#marks button:visible').count(), narrow.length)
+  assert.equal(await page.locator('#marks button').nth(narrow.findIndex(([,b]) => b >= 13)).getAttribute('aria-current'), 'step')
   assert.deepEqual(errors, [])
-  console.log('Passed 10 spreads, 120 panels, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 panels, three reading layouts, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }

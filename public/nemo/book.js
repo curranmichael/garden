@@ -36,7 +36,7 @@ let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches
 // CSS clips both faces on that same moving diagonal.
 function flip(front, reverse, pull) {
   const wrapper = document.createElement('div')
-  wrapper.className = 'sheet'
+  wrapper.className = 'turning-page'
   const paper = document.createElement('div')
   paper.className = 'fold'
   pages.append(wrapper)
