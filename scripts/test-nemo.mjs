@@ -175,10 +175,12 @@ try {
   await page.mouse.down()
   await page.mouse.move(612,380)
   assert.ok(Math.abs((await bed.boundingBox()).x - start.x + 78) < 1)
+  assert.ok(await page.isVisible('.passage'), 'the skyline opens during a drag')
   await page.mouse.move(678,380)
   await page.mouse.up()
   const resting = () => page.waitForFunction(() => !reader.animate)
   await resting()
+  assert.ok(await page.isHidden('.passage'), 'cancel restores the unbroken skyline')
   assert.deepEqual(await bed.boundingBox(),start)
   await page.click('.print[data-index="11"]')
   await resting()
@@ -229,18 +231,44 @@ try {
           const aligned = Math.abs(b.x+b.width/2-innerWidth/2) < 1 && b.top >= area.top && b.bottom <= area.bottom
           const previous = !i || (box(i-1).right <= b.left+1 && box(i-1).right > area.left+24)
           const next = !prints[i+1] || (box(i+1).left >= b.right-1 && box(i+1).left < area.right-24)
-          if (!aligned || !previous || !next || !prints[i].contains(ink)) throw Error(dreams[n].title+' panel '+(i+1))
+          if (!aligned || !previous || !next || !prints[i].contains(ink) || !find('.passage').hidden) {
+            throw Error(dreams[n].title+' panel '+(i+1))
+          }
           count++
         }
         for (let i=1; i<prints.length; i++) find('#back').click()
         if (!prints[0].contains(ink)) throw Error(dreams[n].title)
+
+        // Scrub each animated pair from either end. The time-independent
+        // drawing must fill the middle and disappear on pause.
+        const layer = find('.passage')
+        const pairs = Object.keys(passages[dreams[n].date])
+        if (!pairs.length) throw Error(dreams[n].title+' has no animated pair')
+        for (const end of pairs) {
+          const i = end-2
+          find('#marks').children[i].click()
+          const gap = box(i+1).left-box(i).right
+          const distance = gap+(parseFloat(prints[i].style.width)+parseFloat(prints[i+1].style.width))/2
+          for (const dir of [1,-1]) {
+            if (dir < 0) find('#ahead').click()
+            setMotion(true)
+            reader.drag(dir*distance*.54)
+            if (layer.hidden || layer.style.opacity !== '1') throw Error(dreams[n].title+' to '+end)
+            if (!reader.scan.src.startsWith('file:')) {
+              const pixel = layer.getContext('2d').getImageData(layer.width/2,layer.height/2,1,1)
+              if (!pixel.data[3]) throw Error(dreams[n].title+' blank at '+end)
+            }
+            setMotion(false)
+            if (!layer.hidden || reader.animate) throw Error('pause at '+end)
+          }
+        }
       }
       return count
     })
     assert.equal(checked,120)
   }
   assert.deepEqual(errors, [])
-  console.log('Passed 10 scans, 120 centered panels with visible neighbors on desktop and phone, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 panels with visible neighbors, animated pairs both ways on desktop and phone, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }

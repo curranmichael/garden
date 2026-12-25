@@ -394,9 +394,11 @@ function inkTheater(canvas, surface, schedule) {
     time += dt
     x += (aimX-x)*dt*7
     y += (aimY-y)*dt*7
-    const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(box.width*box.height)))
-    const bufferSize = n => Math.round(n*density)
-    const cw = bufferSize(box.width), ch = bufferSize(box.height)
+    // A neighboring print scales up as it slides into focus. Keep the
+    // backing store at its resting size throughout that transform.
+    const vw = view.clientWidth, vh = view.clientHeight
+    const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(vw*vh)))
+    const cw = Math.round(vw*density), ch = Math.round(vh*density)
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw
       canvas.height = ch

@@ -150,7 +150,7 @@ function compose(page, anchor) {
     const fraction = lead === side ? 0 : Math.abs((x-lead.center)/(side.center-lead.center))
     const first = direction < 0 ? nearest-1 : nearest
     const passage = fraction && !intro && !skipping && moving && links[first+2]
-    const part = passage ? Math.max(0,(fraction-.07)/.86) : fraction
+    const part = passage ? fraction*ramp(fraction,.07,.26) : fraction
     const at = nearest + direction*part
     const maxHeight = mix(lead.height,side.height,smooth(part))
     const scale = intro ? mix(1,Math.min(1,width*.87/(tiles[4].center+tiles[4].width/2)),intro) : 1
@@ -179,7 +179,7 @@ function compose(page, anchor) {
         ? -Math.sign(x)*hidden/(2*tile.factor)+'px' : ''
     }
     crossing(passage,first,direction < 0 ? 1-fraction : fraction)
-    if (!page.inert) ink.style.opacity = 1-smooth(part*2)
+    if (!page.inert) ink.style.opacity = passage ? 1-ramp(fraction,0,.07) : 1-smooth(part*2)
   }
 
   function settle() {

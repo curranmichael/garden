@@ -79,7 +79,7 @@ function schedule() {
   pending ??= requestAnimationFrame(now => {
     pending = null
     reader?.animate?.(now)
-    if (!ink.hidden) film.draw(now)
+    if (!ink.hidden && ink.style.opacity !== '0') film.draw(now)
     if (reader?.animate || !ink.hidden) schedule()
   })
 }
@@ -249,7 +249,8 @@ stage.addEventListener('pointerup', e => {
     touch.scrub = false
     reader.release(Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) ? -Math.sign(dx) : 0)
   } else if (Math.hypot(dx,dy) <= 9) {
-    if (touch.print) reader?.select(touch.print,e)
+    if (reader && !find('.passage').hidden) reader.settle()
+    else if (touch.print) reader?.select(touch.print,e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
     follow(dx < 0 ? 1 : -1)
   }
