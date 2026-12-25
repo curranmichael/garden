@@ -238,7 +238,7 @@ try {
     await page.setViewportSize({width,height})
     const checked = await page.evaluate(async () => {
       setMotion(false)
-      let count = 0
+      let count = 0, animated = 0
       for (let n=1; n<=10; n++) {
         await go(n)
         const prints = [...document.querySelectorAll('.print')]
@@ -262,6 +262,8 @@ try {
         // drawing must fill the middle and disappear on pause.
         const layer = find('.passage')
         const pairs = Object.keys(passages[dreams[n].date])
+        animated += pairs.length
+        if (n === 1 && !['5','9','10'].every(end => pairs.includes(end))) throw Error('missing flight or fall')
         if (!pairs.length) throw Error(dreams[n].title+' has no animated pair')
         for (const end of pairs) {
           const i = end-2
@@ -274,20 +276,31 @@ try {
             reader.drag(dir*distance*.54)
             if (layer.hidden || layer.style.opacity !== '1') throw Error(dreams[n].title+' to '+end)
             if (!reader.scan.src.startsWith('file:')) {
-              const pixel = layer.getContext('2d').getImageData(layer.width/2,layer.height/2,1,1)
+              const ctx = layer.getContext('2d')
+              const pixel = ctx.getImageData(layer.width/2,layer.height/2,1,1)
               if (!pixel.data[3]) throw Error(dreams[n].title+' blank at '+end)
+              // Holding, reversing and returning to the same point must
+              // restore the same ink and paper under the moving figures.
+              if (n === 1 && ['5','9','10'].includes(end)) {
+                const row = () => ctx.getImageData(0,layer.height/2,layer.width,1).data
+                const ink = row()
+                reader.drag(dir*distance*.33)
+                if (row().every((v,k) => v === ink[k])) throw Error('frozen flight at '+end)
+                reader.drag(dir*distance*.54)
+                if (row().some((v,k) => v !== ink[k])) throw Error('unstable paper at '+end)
+              }
             }
             setMotion(false)
             if (!layer.hidden || reader.animate) throw Error('pause at '+end)
           }
         }
       }
-      return count
+      return {count,animated}
     })
-    assert.equal(checked,120)
+    assert.deepEqual(checked,{count:120,animated:45})
   }
   assert.deepEqual(errors, [])
-  console.log('Passed 10 scans, 120 panels with visible neighbors, animated pairs both ways on desktop and phone, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 panels with visible neighbors, 45 animated pairs both ways on desktop and phone, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }

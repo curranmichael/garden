@@ -27,16 +27,23 @@ function flight(scene,t,n) {
   const u = ramp(t,.04,.96), beat = Math.sin(Math.PI*u)
   if (!u || u === 1) return frame(u ? b : a)
   const fall = n === 9
-  const wide = 1+(fall ? -.17 : .035)*beat
-  const span = (a.width+b.width)*wide/2+10
+  const wide = 1+.035*beat
+  // When the boy comes free, put the two different-size pictures
+  // side by side at the same print scale. Keep both captions visible.
+  const open = ramp(t,.04,.34), close = ramp(t,.66,.96)
+  const fit = Math.min((width-24)/(a.pw+b.pw),height/Math.max(a.ph,b.ph))
+  const sa = mix(a.scale,fit,open), sb = mix(fit,b.scale,close)
+  const span = (a.pw*sa+b.pw*sb)/2+9
+  const left = -mix((b.pw*sb+9)*open/2,span,close)
   const [from,to] = [a,b].map((tile,i) => {
     const index = n+i
     const pose = racingPose(scan,poses,index)
-    const scale = tile.scale*wide
+    const scale = fall ? (i ? sb : sa) : tile.scale*wide
+    const dx = fall ? left+i*span : 0
     ctx.save()
     if (fall || !i) {
-      if (fall) ctx.globalAlpha = ramp(i ? t : 1-t,0,.27)
-      frame({...tile,scale},fall ? (i-u)*span : 0)
+      if (fall) ctx.globalAlpha = i ? open : 1-close
+      frame({...tile,scale},dx)
       pose.patch(ctx)
     } else {
       // Roll the new sky across the old one. Change the caption
@@ -56,7 +63,7 @@ function flight(scene,t,n) {
       frame({...tile,scale},0,0,pose.patch)
     }
     ctx.restore()
-    return {...pose,scale,cx:(pose.x-tile.left-tile.pw/2)*scale,cy:(pose.y-tile.top-tile.ph/2)*scale}
+    return {...pose,scale,cx:dx+(pose.x-tile.left-tile.pw/2)*scale,cy:(pose.y-tile.top-tile.ph/2)*scale}
   })
   const pose = u < .5 ? from : to
   const scale = mix(from.scale*from.size,to.scale*to.size,u)/pose.size
@@ -88,7 +95,7 @@ function racingPose(scan,poses,n) {
   if (poses.has(n)) return poses.get(n)
   if (n === impact) {
     const horse = new Path2D(cutouts['1905-10-15'][9][0][1])
-    horse.addPath(new Path2D('M1272 1738Q1416 1693 1419 1717Q1418 1732 1283 1760L1280 1754Q1413 1725 1410 1717Q1387 1710 1275 1745Z'))
+    horse.addPath(new Path2D('M1210 1758Q1406 1690 1420 1717Q1418 1732 1225 1777L1225 1769Q1413 1717 1410 1717Q1387 1705 1213 1767Z'))
     poses.set(n,{horse,patch:patchPaper(scan,horse,[877,1597,556,316],[1438,1721,43,98])})
   } else poses.set(n,n >= 10 ? tumble(scan,n) : rider(scan,n))
   return poses.get(n)
@@ -150,7 +157,7 @@ function drawRider(ctx,scan,pose) {
 function rider(scan,n) {
   // Pin, relative size, lift, pitch, silhouette bounds, unmarked paper.
   const [x,y,size,lift,tilt,box,sample] = {
-    4:[342,965,1,36,-.18,[17,802,497,341],[39,834,109,128]],
+    4:[342,965,1,31,-.18,[17,802,497,341],[39,834,109,128]],
     5:[1215,952,1,36,-.16,[882,803,540,325],[917,835,82,99]],
     6:[280,1371,.8,29,-.17,[43,1254,385,279],[49,1232,144,104]],
     7:[1160,1381,.8,28,-.06,[881,1245,430,284],[1096,1242,48,82]],
@@ -160,7 +167,9 @@ function rider(scan,n) {
   const path = new Path2D(n === 9
     ? 'M1240 1720L1282 1693L1287 1696L1307 1681L1327 1719L1379 1797Q1389 1799 1396 1792L1410 1795L1417 1805L1418 1826Q1396 1848 1379 1837L1376 1902L1358 1894L1361 1875L1351 1820Q1320 1794 1280 1739Q1272 1719 1242 1725Z'
     : cutouts['1905-10-15'][n][0][1])
-  const paper = patchPaper(scan,path,box,sample)
+  const erase = new Path2D(path)
+  if (n === 4) erase.addPath(new Path2D('M105 1138H510'))
+  const paper = patchPaper(scan,erase,box,sample)
   const reins = n === 9 && new Path2D('M1231 1755L1280 1740Q1322 1724 1376 1713L1373 1721Q1342 1723 1283 1746L1231 1764Z')
   const patch = ctx => {
     paper(ctx)
