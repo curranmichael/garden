@@ -31,6 +31,8 @@ const passages = {
     13: [1390, crossGutter, 12, escapeMoon],
   },
   '1906-03-04': {
+    3: [1600, crossGutter, 2, enterGates],
+    5: [1490, crossGutter, 4, enterGates],
     8: [1230, openSheet, [0,50.13,100,81.88,'M0 50.13H100V81.88H76.58V74.79H0Z']],
     9: [1280, banners],
   },
@@ -46,6 +48,10 @@ const passages = {
     7: [1060, wakeInside],
   },
   '1908-07-26': {
+    2: [980, growBed, 1],
+    3: [980, growBed, 2],
+    4: [1080, growBed, 3],
+    5: [1170, firstStep],
     9: [1040, upend, [877,690],[1164,686],true],
     10: [1040, upend, [1164,686],[1629,658],false],
     12: [1480, crossGutter, 11, stride],
@@ -170,7 +176,7 @@ function crossGutter(scene,t,n,prepare) {
   if (prepare === tumble && scan.src.startsWith('file:')) return
   const u = ramp(t,.12,.88)
   const [start,end] = [n,n+1].map(i => {
-    if (i === n+u) return
+    if (i === n ? u === 0 : u === 1) return
     if (!poses.has(i)) poses.set(i,prepare(scan,i))
     const pose = poses.get(i)
     pose.patch(ctx)
@@ -401,6 +407,46 @@ function openEyes(scene,t) {
     ctx.fillRect(-60,-60,120,120)
     ctx.restore()
   }
+}
+
+// The slippers stay on the rug. Raise the rail and the sleepers together,
+// feeding more post and shadow out from under the bed. The notches in
+// the moving edge leave McCay's hand lettering in place.
+function growBed({ctx,scan,frame,a,b},t,n) {
+  const [l,r,post,rail,rise,ceiling,notch,lower] = [
+    [32,330,317,373,33,211,330,211],
+    [378,684,673,340,43,107,531,164],
+    [714,1026,1010,297,28,85,900,186],
+  ][n-1]
+  const at = .67
+  const dy = rise*ramp(t,.04,at)
+  frame(t < at ? a : b)
+  if (t >= at || !dy) return
+  const foot = 405
+  ctx.drawImage(scan,l,rail,post-l,foot-rail,l,rail-dy-1,post-l,foot-rail+1+dy)
+  ctx.clip(new Path2D(`M${l} ${ceiling}H${notch}V${lower}H${r}V290H${post}V${rail}H${l}Z`))
+  ctx.drawImage(scan,l,ceiling+dy,r-l,rail-ceiling-dy,l,ceiling,r-l,rail-ceiling-dy)
+}
+
+// Plant the first walking leg just behind the slippers.
+function firstStep({ctx,scan,frame,a,b},t) {
+  const at = .29
+  frame(t < at ? a : b)
+  if (t < at || t >= .95) return
+  const u = ramp(t,at,.95)
+  const leg = new Path2D('M1459 269L1476 264Q1517 348 1548 393Q1576 403 1534 422L1523 395Z')
+  ctx.save()
+  ctx.clip(new Path2D('M1448 259H1479L1502 316L1572 398L1539 425L1517 428L1511 396Z'))
+  ctx.drawImage(scan,1443,223,40,36,1447,258,60,31)
+  ctx.drawImage(scan,1543,342,69,37,1448,289,108,71)
+  ctx.drawImage(scan,1566,360,59,69,1490,360,83,69)
+  ctx.restore()
+  ctx.translate(1467,267)
+  ctx.rotate(.5*(1-u))
+  ctx.scale(1,.92+.08*u)
+  ctx.translate(-1467,-267)
+  ctx.clip(leg)
+  ctx.drawImage(scan,0,0)
 }
 
 // The moon holds its place while the bed tips from side to side.
