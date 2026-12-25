@@ -27,7 +27,7 @@ function flight(scene,t,n) {
   const u = ramp(t,.04,.96), beat = Math.sin(Math.PI*u)
   if (!u || u === 1) return frame(u ? b : a)
   const fall = n === 9
-  const wide = 1+.035*beat
+  const wide = Math.min(1+.035*beat,height/Math.max(a.height,b.height))
   // When the boy comes free, put the two different-size pictures
   // side by side at the same print scale. Keep both captions visible.
   const open = ramp(t,.04,.34), close = ramp(t,.66,.96)
@@ -44,6 +44,10 @@ function flight(scene,t,n) {
     if (fall || !i) {
       if (fall) ctx.globalAlpha = i ? open : 1-close
       frame({...tile,scale},dx)
+      // Replace the ink at the opacity of the paper. Applying that fade
+      // twice would leave a second Nemo in the dimmer picture.
+      ctx.globalCompositeOperation = 'source-atop'
+      ctx.globalAlpha = 1
       pose.patch(ctx)
     } else {
       // Roll the new sky across the old one. Change the caption
@@ -73,7 +77,7 @@ function flight(scene,t,n) {
   ctx.translate(x,y)
   ctx.rotate(beat*from.tilt*(u < .5 ? 1 : -.4))
   ctx.scale(scale,scale)
-  drawRider(ctx,scan,pose)
+  drawRider(ctx,scan,pose,(u < .5 ? .38 : -.28)*beat**2)
 }
 
 // Keep the horse and the boy separate after the collision.
@@ -144,8 +148,22 @@ function stumble(scene,t) {
   ctx.fillRect(x-190,y-190,380,272)
 }
 
-function drawRider(ctx,scan,pose) {
+function drawRider(ctx,scan,pose,sway=0) {
   ctx.translate(-pose.x,-pose.y)
+  // The tail lifts clear of the caption on takeoff, then streams
+  // out behind him. Keep both sides joined at the same strand.
+  const pivot = pose.tail
+  if (pivot && sway) {
+    ctx.save()
+    ctx.transform(1,sway,0,1,0,-pivot*sway)
+    ctx.clip(pose.path,'evenodd')
+    const h = scan.naturalHeight
+    ctx.drawImage(scan,0,0,pivot+1,h,0,0,pivot+1,h)
+    ctx.restore()
+    ctx.beginPath()
+    ctx.rect(pivot,0,scan.naturalWidth-pivot,h)
+    ctx.clip()
+  }
   ctx.clip(pose.path,'evenodd')
   ctx.drawImage(scan,0,0)
   if (pose.reins) {
@@ -165,7 +183,7 @@ function rider(scan,n) {
     9:[1342,1789,.93,22,.15,[1232,1670,197,244],[1438,1721,43,98]],
   }[n]
   const path = new Path2D(n === 9
-    ? 'M1240 1720L1282 1693L1287 1696L1307 1681L1327 1719L1379 1797Q1389 1799 1396 1792L1410 1795L1417 1805L1418 1826Q1396 1848 1379 1837L1376 1902L1358 1894L1361 1875L1351 1820Q1320 1794 1280 1739Q1272 1719 1242 1725Z'
+    ? 'M1239 1720Q1262 1699 1268 1700Q1279 1689 1286 1694L1294 1688L1303 1685Q1306 1678 1312 1682Q1311 1699 1320 1708L1352 1751C1361 1759 1365 1786 1380 1797L1387 1798Q1395 1786 1408 1793Q1420 1800 1418 1817Q1417 1832 1392 1841L1379 1839L1378 1865L1375 1869L1376 1902Q1367 1906 1364 1902L1363 1897L1356 1893L1357 1887L1360 1880L1358 1869L1353 1823L1332 1802L1314 1785L1300 1766Q1293 1764 1267 1722Q1263 1720 1245 1723Z'
     : cutouts['1905-10-15'][n][0][1])
   const erase = new Path2D(path)
   if (n === 4) erase.addPath(new Path2D('M105 1138H510'))
@@ -184,7 +202,8 @@ function rider(scan,n) {
     ctx.drawImage(scan,-61,15)
     ctx.restore()
   }
-  return {x,y,size,lift,tilt,path,reins,patch}
+  const tail = n === 4 ? 158 : n === 5 ? 1060 : null
+  return {x,y,size,lift,tilt,path,reins,patch,tail}
 }
 
 // A silhouette exposes a little of the paper that was never drawn.
