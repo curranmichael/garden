@@ -210,8 +210,38 @@ try {
   await spread(8, 13)
   await page.goto(url + '?compare&layout=rows&comic=8&panel=13')
   await spread(8, 13)
+
+  // Read every connection from both ends, including the instant of a cut.
+  for (const [width,height] of [[390,844],[1440,900]]) {
+    await page.setViewportSize({width,height})
+    const checked = await page.evaluate(async () => {
+      let count = 0
+      for (let n=1; n<=10; n++) {
+        setMotion(false)
+        await go(n)
+        reader.settle()
+        setMotion(true)
+        const distance = Math.min(490,find('.folio').clientWidth*.74)
+        const pose = fraction => {
+          reader.drag(distance*fraction)
+          return find('.picture').style.transform
+        }
+        for (let i=1; i<find('#marks').childElementCount; i++) {
+          const forward = [.25,.5,.75].map(pose)
+          reader.drag(distance)
+          reader.moveBy(1)
+          const reverse = [-.25,-.5,-.75].map(pose).reverse()
+          if (forward.some((value,j) => value !== reverse[j] || !value)) throw Error(dreams[n].title+' part '+i)
+          reader.settle()
+          count++
+        }
+      }
+      return count
+    })
+    assert.equal(checked, width < height ? 108 : 76)
+  }
   assert.deepEqual(errors, [])
-  console.log('Passed 10 scans, 120 panels, guided reading on desktop and phone, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 panels, 184 reversible transitions, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }
