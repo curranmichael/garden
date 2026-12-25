@@ -6,14 +6,18 @@ const passages = {
     12: [1350, crossGutter, 11, tumble],
   },
   '1905-10-22': {
+    3: [1160, sinkBed, 2, [237,772],[816,770]],
+    4: [900, sinkBed, 3, [816,770],[1390,770]],
     9: [1540, openSheet, [0,35,100,100]],
   },
   '1905-11-05': {
     // Keep the two bedposts still as the bedroom fills with water.
-    3: [810, register, [207,728],[832,725]],
-    4: [810, register, [832,725],[1444,725]],
+    3: [1120, flood, 2, [207,728],[832,725]],
+    4: [1140, flood, 3, [832,725],[1444,725]],
   },
   '1905-12-03': {
+    3: [1270, liftBed, 2],
+    4: [1430, liftBed, 3],
     9: [1650, openSheet, [0,33.71,100,82.16]],
   },
   '1906-03-04': {
@@ -24,12 +28,14 @@ const passages = {
     6: [1060, wakeInside],
   },
   '1906-08-12': {
+    4: [1410, climb],
     6: [1270, openSheet, [0,59.3,100,100,'M0 59.3H100V80.7H76.53V100H0Z']],
     7: [1060, wakeInside],
   },
   '1908-07-26': {
     12: [1480, crossGutter, 11, stride],
     13: [1480, crossGutter, 12, stride],
+    14: [1070, openSheet, [40,49.7,79.08,100]],
   },
   '1905-12-17': {
     // Nemo's head turns from one group of toys to the next.
@@ -40,7 +46,8 @@ const passages = {
   '1905-12-24': {
     // Match the fist on the reins, then the bar of the weather vane.
     8: [720, register, [1481,922],[246,1327]],
-    13: [790, register, [130,2236],[977,2226]],
+    13: [1250, swing],
+    14: [690, register, [1112,2304],[1502,2335]],
   },
 }
 
@@ -221,20 +228,158 @@ function wakeInside({a,b,frame,shade},t) {
   shade(a.path,1-ramp(t,0,.32))
 }
 
+// The top of the first stalk meets the foot of the second. Follow
+// the vine upward while the two printed borders are touching.
+function climb({ctx,frame,a,b,height},t) {
+  const joint = ramp(Math.min(t,1-t),0,.44)
+  const fit = (height-8)/(a.ph+b.ph)
+  const scale = mix(a.scale,fit,joint)
+  const distance = (a.ph+b.ph)*scale/2+8
+  const u = ramp(t,0,1)
+  for (const [tile,stem,y,alpha] of [[a,972,u*distance,1-t],[b,1477,(u-1)*distance,t]]) {
+    ctx.save()
+    ctx.globalAlpha = ramp(alpha,0,.27)
+    frame({...tile,scale},(tile.left+tile.pw/2-stem)*scale*joint,y)
+    ctx.restore()
+  }
+}
+
 // Register two drawings about the same landmark. Keep both captions whole
 // and change the printed pose in a single frame at the point of contact.
-function register({a,b,frame,width,height},t,p,q) {
+function register({a,b,frame,width,height},t,p,q,at=.5) {
   function extent({left,top,pw,ph},[x,y,k=1]) {
     return [(x-left)*k,(y-top)*k,(left+pw-x)*k,(top+ph-y)*k]
   }
   const A = extent(a,p), B = extent(b,q)
   const [l,u,r,d] = A.map((v,i) => Math.max(v,B[i]))
   const scale = Math.min(width*.84/(l+r),height/(u+d))
-  const [x,y,w,h] = t < .5 ? A : B
-  const tile = t < .5 ? a : b
-  const s = smooth(1-Math.abs(2*t-1))
+  const [x,y,w,h] = t < at ? A : B
+  const tile = t < at ? a : b
+  const s = t < at ? ramp(t,0,at) : ramp(1-t,0,1-at)
   const k = scale*s
   frame({...tile,scale:mix(tile.scale,scale*(w+x)/tile.pw,s)},k*(l-r+w-x)/2,k*(u-d+h-y)/2)
+}
+
+// Bring the printed water up the bedposts, then let it rock back.
+// Each waterline is traced around the feet in the original drawing.
+function flood(scene,t,n,p,q) {
+  const {ctx,scan} = scene
+  register(scene,t,p,q,.61)
+  const before = t < .61
+  const wave = before ? ramp(t,0,.61) : .2*Math.sin(2*Math.PI*(t-.61)/.39)
+  const base = n === 2 && before ? 873 : 870
+  ctx.translate(0,base)
+  ctx.scale(1,1+(n === 2 ? .32 : .18)*wave)
+  ctx.translate(0,-base)
+  ctx.clip(new Path2D(atmosphere['1905-11-05'][before ? n : n+1]))
+  ctx.drawImage(scan,0,0)
+}
+
+// The floor stays put in the Mushroom Forest. Extend the wallpaper
+// only where the sinking bed used to be, clear of the speech balloons.
+function sinkBed(scene,t,n,p,q) {
+  const {ctx,scan} = scene
+  const at = .72
+  register(scene,t,p,q,at)
+  if (t >= at) return
+  const first = n === 2
+  const dy = (first ? 100 : 32)*ramp(t,0,at)
+  const bed = new Path2D(first
+    ? 'M17 467H96V501H85L84 531L95 528L125 585L145 554L167 544L175 514L218 522L222 599L299 605L398 611L398 577L389 552H458L444 581V754L454 780H25L23 509Z'
+    : 'M603 575H681L675 622L700 666L724 665L731 625Q756 596 794 618L822 645L849 652L860 666L945 665L946 638L990 638L1031 658L1019 676L1023 772H611Z')
+  ctx.save()
+  ctx.clip(bed)
+  function paper(x,y,w,h,edge) {
+    for (let row=y+h;row<edge;row+=h) ctx.drawImage(scan,x,y,w,h,x,row,w,h)
+  }
+  if (first) {
+    paper(15,435,84,32,678)
+    paper(99,439,126,74,678)
+    paper(225,546,164,50,678)
+    paper(389,451,70,95,678)
+    for (let x=15;x<445;x+=31) ctx.drawImage(scan,452,673,31,63,x,673,31,63)
+  } else {
+    paper(603,493,210,82,668)
+    paper(813,609,220,27,668)
+    for (let x=681;x<1000;x+=80) ctx.drawImage(scan,868,663,80,33,x,663,80,40)
+  }
+  ctx.restore()
+  ctx.beginPath()
+  ctx.rect(first ? 15 : 602,460,444,first ? 319 : 310)
+  ctx.clip()
+  ctx.translate(0,dy)
+  ctx.clip(bed)
+  ctx.drawImage(scan,0,0)
+}
+
+// The rail rises in two drawings. Give the shadow room to lengthen
+// below it, keeping the feet attached, the carpet and captions still.
+function liftBed(scene,t,n) {
+  const {ctx,scan} = scene
+  const first = n === 2
+  const at = first ? .53 : .46
+  // Nemo's head is just below the upper rule. Take the last 47 pixels
+  // of the ascent with the camera so he never leaves the picture.
+  register(scene,t,first ? [198,760] : [628,760],first ? [628,760] : [1044,713],at)
+  if (first && t < at) {
+    const dy = 55*ramp(t,0,at)
+    ctx.drawImage(scan,12,409+dy,378,340-dy,12,409,378,340-dy)
+    ctx.drawImage(scan,12,749,378,13,12,749-dy,378,13+dy)
+    ctx.beginPath()
+    ctx.moveTo(41,739-dy)
+    ctx.lineTo(320,739-dy)
+    ctx.lineTo(320-dy,747)
+    ctx.lineTo(41,747)
+    ctx.clip()
+    ctx.drawImage(scan,50,700,250,48,41,739-dy,280,dy+9)
+    return
+  }
+  if (first || t < at) {
+    const dy = first ? 23*ramp(1-t,0,1-at) : -24*ramp(t,0,at)
+    ctx.beginPath()
+    ctx.rect(426,406,396,356)
+    ctx.clip()
+    if (dy > 0) ctx.drawImage(scan,426,415,396,16,426,406,396,dy+1)
+    ctx.drawImage(scan,426,406,396,257,426,406+dy,396,257)
+    ctx.drawImage(scan,426,663,396,99,426,663+dy,396,99-dy)
+    return
+  }
+  if (t > .96) return
+  // The loose slat pivots away from the bed into the printed position.
+  ctx.save()
+  ctx.clip(new Path2D('M982 657L1060 540L1091 537L1001 668Z'))
+  ctx.drawImage(scan,65,0)
+  ctx.restore()
+  ctx.beginPath()
+  ctx.rect(891,533,300,163)
+  ctx.clip()
+  ctx.translate(1080,541)
+  ctx.rotate(.98*(1-ramp(t,at,.96)))
+  ctx.translate(-1080,-541)
+  ctx.clip(new Path2D(cutouts['1905-12-03'][4][0][1]))
+  ctx.drawImage(scan,0,0)
+}
+
+// Match the gold bar, then swing by the knee caught on the arrow.
+function swing(scene,t) {
+  const {ctx,scan} = scene
+  register(scene,t,[130,2236],[977,2226],.41)
+  if (t < .41 || t >= .96) return
+  ctx.translate(858,2050)
+  const boy = new Path2D('M80 224L91 211L104 219L121 222Q129 180 142 203L153 214L172 166L193 178Q215 213 242 229Q267 218 275 251Q281 278 240 282L256 334L243 339L230 320L216 323L197 299L191 258L181 248L169 255Q145 270 125 257L104 242L93 259L81 258Z M215 278L222 296L231 304L230 282Z')
+  ctx.save()
+  // Borrow sky on the right and the exposed stem above his shoes.
+  ctx.clip(new Path2D('M76 206H106V216H116L132 188L152 205L170 163L195 170L219 202L247 220L284 225V290H256L264 339H230L187 302L181 257L147 269L129 267L125 257H111L106 265H76Z'))
+  ctx.drawImage(scan,1139,2215,88,175,75,165,210,175)
+  ctx.drawImage(scan,995,2320,50,69,187,270,80,69)
+  ctx.drawImage(scan,971,2234,11,28,113,202,11,56)
+  ctx.drawImage(scan,998,2219,25,15,156,169,25,15)
+  ctx.restore()
+  ctx.translate(172,175)
+  ctx.rotate(-.77*(1-ramp(t,.41,.96)))
+  ctx.translate(-172,-175)
+  ctx.clip(boy,'evenodd')
+  ctx.drawImage(scan,-858,-2050)
 }
 
 // Close the next drawing's eyes with its predecessor's printed lids.
