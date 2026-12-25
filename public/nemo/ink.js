@@ -31,7 +31,8 @@ function inkTheater(canvas, surface) {
     in vec2 pixel;
     out vec4 color;
     uniform float time, strength;
-    uniform int walk, effect;
+    uniform highp int sunday;
+    uniform int stopIndex, effect;
     // The three running poses share a footfall, staggered left to right.
     vec2 stride(int stop, int i, vec2 p, vec2 offset, float time) {
       if (stop < 10 || stop > 13 || i == 0 || (stop == 13 && i != 2)) return offset;
@@ -60,6 +61,52 @@ function inkTheater(canvas, surface) {
         motion += smoothstep(1840.,1950.,p.y)*vec2(-9.*bend,-8.*lift*lift);
       }
       return motion;
+    }
+
+    // The stalk bends at the two printed breaks, then the loose caps come down in sequence.
+    vec2 mushrooms(int stop, int i, vec2 p, vec2 offset, float time) {
+      if (i == 0 || stop < 6 || stop > 10) return offset;
+      if (stop == 6) {
+        if (i != 2) return offset;
+        vec2 sway = vec2(p.y-1240.,1130.-p.x)*.013*sin(1.45*time);
+        return smoothstep(0.,85.,1240.-p.y)*(sway + .15*offset);
+      }
+      float lag = stop > 7 && i == 2 ? .18 : 0.;
+      float beat = mod(time - .62*float(stop-7) - lag, 4.8);
+      float fall = min(beat/.62,1.);
+      float drop = fall*fall*(1.-smoothstep(.68,2.7,beat));
+      if (stop == 7) {
+        vec2 bend = .023*vec2(p.y-1595.,1575.-p.x);
+        bend += .058*vec2(1275.-p.y,p.x-1480.)*smoothstep(0.,40.,1275.-p.y);
+        return smoothstep(0.,65.,1595.-p.y)*(drop*bend + .12*offset);
+      }
+      vec2 arm = p-center[i];
+      vec2 tumble = vec2(arm.y,-arm.x)*(i == 1 ? .03 : -.03);
+      return .2*offset + drop*(tumble + vec2(0.,stop == 10 ? 6. : 12.));
+    }
+
+    // Flying team. Each pair of hooves sweeps back, tucks up, then reaches ahead.
+    vec2 sleigh(int stop, int i, vec2 p, vec2 offset, float time) {
+      if (stop == 3 && i == 0) {
+        float trot = 4.4*time + p.x*.091;
+        float hoof = smoothstep(510.,545.,p.y)*(1.-smoothstep(1070.,1115.,p.x));
+        return .55*offset + vec2(3.6*sin(trot)*hoof,1.6*cos(trot));
+      }
+      if (stop != 8 && !(stop == 10 && i == 2) && !(stop == 11 && i < 2)) return offset;
+      float beat = time*4.4;
+      float pull = beat + p.x*.007;
+      vec2 ride = .2*offset + vec2(1.5*cos(pull),3.4*sin(pull));
+      if (i > 0) {
+        float joint = stop == 8 ? 1364. + .11*(p.x-1110.) : stop == 10 ? 1870. : 2265.;
+        float gait = beat + .021*p.x;
+        float tuck = .5 + .5*cos(gait);
+        ride += vec2(9.*sin(gait),-7.*tuck*tuck)*smoothstep(joint,joint+93.,p.y);
+        ride += vec2(3.8*cos(pull),2.*sin(pull))*(1.-smoothstep(joint-140.,joint-56.,p.y));
+      }
+      if (stop == 8) ride *= 1.-smoothstep(1460.,1521.,p.y)*(1.-smoothstep(1490.,1550.,p.x));
+      if (stop == 10) ride *= vec2(1.,1.-smoothstep(1970.,2002.,p.y))*(1.-smoothstep(1530.,1595.,p.x));
+      if (stop == 11) ride *= (1.-smoothstep(615.,687.,p.x))*(1.-smoothstep(2348.,2380.,p.y));
+      return ride;
     }
 
     // The fourth matte channel holds only the original sky, sea or wings.
@@ -113,7 +160,14 @@ function inkTheater(canvas, surface) {
         vec2 local = pixel - center[i];
         vec2 offset = m.xy + vec2(local.y, -local.x)*m.z;
         offset.y += local.y*m.w;
-        if (walk >= 10) offset = stride(walk,i,pixel,offset,time);
+        if (sunday == 19080726) offset = stride(stopIndex,i,pixel,offset,time);
+        if (sunday == 19051022) offset = mushrooms(stopIndex,i,pixel,offset,time);
+        if (sunday == 19051224) offset = sleigh(stopIndex,i,pixel,offset,time);
+        if (sunday == 19060722 && stopIndex == 4 && i == 1) {
+          vec2 arm = pixel-vec2(280.,1940.);
+          float hinge = smoothstep(20.,260.,-arm.y);
+          offset = hinge*(.3*offset + vec2(arm.y,-arm.x)*.021*sin(time*1.7));
+        }
         from[i] = uv - offset*edge/size;
         vec2 p = from[i]*size;
         float mask = texture(masks, from[i])[i];
@@ -137,7 +191,7 @@ function inkTheater(canvas, surface) {
   const uniform = name => gl.getUniformLocation(program, name)
   const panel = uniform('panel'), pose = uniform('pose'), center = uniform('center')
   const windowRect = uniform('windowRect'), clock = uniform('time')
-  const walk = uniform('walk'), effect = uniform('effect'), strength = uniform('strength')
+  const stopIndex = uniform('stopIndex'), effect = uniform('effect'), strength = uniform('strength')
   const textures = [gl.createTexture(), gl.createTexture()]
   gl.uniform1i(uniform('masks'), 1)
   function upload(slot, source) {
@@ -151,7 +205,7 @@ function inkTheater(canvas, surface) {
     gl.generateMipmap(gl.TEXTURE_2D)
   }
 
-  let picture, view, w, h, walking, lastView
+  let picture, view, w, h, lastView
   let scenes = [], frame, time = 0, last = 0
   let x = 0, y = 0, aimX = 0, aimY = 0
   surface.addEventListener('pointermove', e => {
@@ -164,7 +218,7 @@ function inkTheater(canvas, surface) {
     scenes = []
     picture = image.parentElement
     view = image.closest('.print, .masthead')
-    walking = date === '1908-07-26'
+    gl.uniform1i(uniform('sunday'), Number(date.replaceAll('-','')))
     const rows = cutouts[date]
     if (!rows) return
     const matte = document.createElement('canvas')
@@ -212,10 +266,10 @@ function inkTheater(canvas, surface) {
         ctx.save()
         ctx.globalCompositeOperation = 'destination-over'
         ctx.fillStyle = 'black'
-        layer = date === '1905-10-15' ? 1 : date === '1905-11-05' ? 2 : stop ? 3 : 4
+        layer = Array.isArray(extra) ? 1 : date === '1905-11-05' ? 2 : stop ? 3 : 4
         if (layer === 1) {
           // Stop each halo at the rule above the printed caption.
-          const sky = [1540,1540,1936,1936,2316,2316][stop-5]
+          const sky = date === '1905-10-15' ? [1540,1540,1936,1936,2316,2316][stop-5] : b*h/100
           for (const [x,y,radius] of extra) {
             const d = Math.min(2*radius + 6, sky-y, x-w*l/100, w*r/100-x)
             const glow = ctx.createRadialGradient(x,y,0,x,y,d)
@@ -253,7 +307,9 @@ function inkTheater(canvas, surface) {
     const u = (box.x-sheet.x)*w/sheet.width, v = (box.y-sheet.y)*h/sheet.height
     const width = box.width*w/sheet.width, height = box.height*h/sheet.height
     const density = Math.min(2,devicePixelRatio,Math.sqrt(1950000/(box.width*box.height)))
-    const cw = Math.round(box.width*density), ch = Math.round(box.height*density)
+    // Reuse the drawing buffer through small changes during a guided pan.
+    const bufferSize = n => Math.ceil(n*density/96)*96
+    const cw = bufferSize(box.width), ch = bufferSize(box.height)
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw
       canvas.height = ch
@@ -269,11 +325,13 @@ function inkTheater(canvas, surface) {
       if (r<u || b<v || l>u+width || t>v+height) continue
       const moves = shot.moves
       shot.roles.forEach((role, i) => {
-        const phase = time + shot.stop*.55 + shot.roles.indexOf(role)*.7
+        // Follow the direction of reading. Identical gestures are a beat
+        // apart across gutters but move together within a panel.
+        const phase = time - shot.stop*.55 - shot.roles.indexOf(role)*.7
         const [dx,dy,rotation=0,squash=0,depth=1] = perform(role, phase)
         moves.set([dx+x*depth*8, dy+y*depth*5, rotation, squash], i*4)
       })
-      gl.uniform1i(walk, walking ? shot.stop : -1)
+      gl.uniform1i(stopIndex, shot.stop)
       gl.uniform1i(effect, shot.layer)
       if (shot.layer === 2) gl.uniform1f(strength, shot.stop >= 4 && shot.stop <= 6 ? 1.5 : .65)
       gl.uniform4fv(panel, shot.rect)
