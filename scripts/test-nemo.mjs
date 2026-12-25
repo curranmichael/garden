@@ -192,6 +192,14 @@ try {
   await page.mouse.up()
   await resting()
   await spread(8,13)
+  // A tap begun on a moving picture must not turn into a zoom if
+  // the movement finishes before the finger comes up.
+  await page.evaluate(() => reader.drag(-42))
+  await page.mouse.move(684,370)
+  await page.mouse.down()
+  await page.evaluate(() => reader.settle())
+  await page.mouse.up()
+  assert.equal(await page.getAttribute('#zoom','aria-pressed'),'false')
   await page.setViewportSize({width:375,height:667})
   await page.waitForFunction(() => reader.fits)
   await spread(8,13)
@@ -212,6 +220,17 @@ try {
   await page.mouse.up()
   await resting()
   await spread(8,2)
+  // Redirect a long jump through the skyline before it has landed.
+  assert.ok(await page.evaluate(() => {
+    reader.moveBy(12)
+    reader.moveBy(1)
+    for (let ms=10;ms<660;ms+=20) {
+      reader.animate?.(performance.now()+ms)
+      if (!find('.passage').hidden) return false
+    }
+    reader.settle()
+    return reader.position === 15
+  }), 'skip intermediate animations when redirecting a jump')
 
   // Every original panel must be reachable in order. On a phone even
   // the widest picture leaves a visible, tappable edge on both sides.

@@ -142,7 +142,7 @@ function crossGutter(scene,t,n,prepare) {
   frame(between(t < .5 ? a : b,spread,ramp(Math.min(t,1-t),0,.30)))
   // An unpacked file: scan can't be sampled for the star-field grain.
   if (prepare === tumble && scan.src.startsWith('file:')) return
-  const u = ramp(t,.16,.84)
+  const u = ramp(t,.12,.88)
   const [start,end] = [n,n+1].map(i => {
     if (i === n+u) return
     if (!poses.has(i)) poses.set(i,prepare(scan,i))
@@ -216,7 +216,7 @@ function tumble(scan,n) {
 function openSheet({a,b,frame,shade,area},t,bounds) {
   const half = t < .5 ? a : b
   const whole = area(bounds)
-  const s = ramp(Math.min(t,1-t),0,.41)
+  const s = ramp(Math.min(t,1-t),0,.34)
   frame(between(half,whole,s))
   shade(half.path,1-s)
   shade(whole.path,s)
@@ -286,7 +286,7 @@ function sinkBed(scene,t,n,p,q) {
   const dy = (first ? 100 : 32)*ramp(t,0,at)
   const bed = new Path2D(first
     ? 'M17 467H96V501H85L84 531L95 528L125 585L145 554L167 544L175 514L218 522L222 599L299 605L398 611L398 577L389 552H458L444 581V754L454 780H25L23 509Z'
-    : 'M603 575H681L675 622L700 666L724 665L731 625Q756 596 794 618L822 645L849 652L860 666L945 665L946 638L990 638L1031 658L1019 676L1023 772H611Z')
+    : 'M603 575H681L675 622L700 666L724 665L731 625Q756 596 794 618L822 645L849 652L860 668L964 668L954 647Q964 639 986 644L1028 660L1028 675L1020 676L1020 772H611Z')
   ctx.save()
   ctx.clip(bed)
   function paper(x,y,w,h,edge) {
@@ -301,7 +301,7 @@ function sinkBed(scene,t,n,p,q) {
   } else {
     paper(603,493,210,82,668)
     paper(813,609,220,27,668)
-    for (let x=681;x<1000;x+=80) ctx.drawImage(scan,868,663,80,33,x,663,80,40)
+    for (let x=681;x<1031;x+=80) ctx.drawImage(scan,868,663,80,33,x,663,80,37)
   }
   ctx.restore()
   ctx.beginPath()

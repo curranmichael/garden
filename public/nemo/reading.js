@@ -200,7 +200,10 @@ function compose(page, anchor) {
     const start = performance.now()+delay
     animate = t => {
       if (t >= start+ms) return settle()
-      if (t > start) render(smooth((t-start)/ms))
+      if (t > start) {
+        const progress = (t-start)/ms
+        render(smooth(progress),progress)
+      }
     }
     schedule()
   }
@@ -228,14 +231,19 @@ function compose(page, anchor) {
     grab = null
     const start = offset, end = tiles[i].center
     const link = sequences[date][Math.max(i,step)+1] || 'pan'
-    skipping = Math.abs(i-step) > 1
-    const ms = i === step ? 260 : skipping ? 660 : links[Math.max(i,step)+1]?.[0] || duration[link]
+    // A second keypress can arrive before a long jump has landed.
+    // Don't replay unrelated pairs on the way to the new destination.
+    skipping ||= Math.abs(i-step) > 1 || Math.abs(i-active) > 1
+    const passage = !skipping && i !== step && links[Math.max(i,step)+1]
+    const ms = i === step ? 260 : skipping ? 660 : passage?.[0] || duration[link]
     // Let a fall gather speed and a climb slow down near the top.
     const bias = Math.sign(i-step)*({fall:-.55, collapse:-.4, rise:.45, flight:.3}[link] || 0)
     step = i
     update()
     const remaining = Math.min(1,Math.abs(end-start)/Math.min(width*.45,tiles[i].width))
-    tween(ms*remaining,t => show(mix(start,end,t+bias*t*(1-t))))
+    // Passages ease their own movements. A second easing curve would
+    // hurry the crossing and leave the book waiting at either end.
+    tween(ms*remaining,(t,progress) => show(mix(start,end,passage ? progress : t+bias*t*(1-t))))
   }
 
   function drag(dx) {

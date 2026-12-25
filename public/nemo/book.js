@@ -205,13 +205,14 @@ setMotion(moving)
 motion.onclick = () => setMotion(!moving)
 zoom.onclick = () => reader?.magnify()
 let touch, draggedCorner = false
+const inPassage = () => reader && !find('.passage').hidden
 stage.addEventListener('pointerdown', e => {
   if (turning || !e.isPrimary || e.button !== 0) return
   const corner = turn.contains(e.target)
   if (!corner && e.target.closest('button')) return
   draggedCorner = false
   const print = e.target.closest('.print')
-  touch = {x:e.clientX, y:e.clientY, corner, print, id:e.pointerId}
+  touch = {x:e.clientX, y:e.clientY, corner, print, id:e.pointerId, passage:inPassage()}
   if (print && reader?.enlarged) {
     touch.scroll = [print.scrollLeft, print.scrollTop]
   }
@@ -249,7 +250,7 @@ stage.addEventListener('pointerup', e => {
     touch.scrub = false
     reader.release(Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) ? -Math.sign(dx) : 0)
   } else if (Math.hypot(dx,dy) <= 9) {
-    if (reader && !find('.passage').hidden) reader.settle()
+    if (touch.passage || inPassage()) reader?.settle()
     else if (touch.print) reader?.select(touch.print,e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
     follow(dx < 0 ? 1 : -1)
