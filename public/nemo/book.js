@@ -10,7 +10,7 @@ const sound = find('#audio')
 const full = find('#full')
 const music = new Audio()
 const rustle = new Audio()
-const asset = name => 'nemo/' + name
+const asset = name => window.bookFiles?.[name] || 'nemo/' + name
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`
 
 // Excerpts follow the printed balloons, with words rejoined across line breaks.

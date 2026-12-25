@@ -10,6 +10,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   page.on('requestfailed', request => errors.push(request.url().slice(0,100)))
   page.setDefaultTimeout(5000)
+  if (url.startsWith('file:')) await page.context().setOffline(true)
   await page.goto(url)
   await page.tap('.begin')
   let stops = 0
@@ -20,7 +21,8 @@ try {
     await page.locator('#print').evaluate(image => image.decode())
     await page.waitForSelector('#reader:not(.loading)')
     const canAnimate = await page.locator('#life').isVisible()
-    if (url.startsWith('http')) assert.ok(canAnimate)
+    const localScan = await page.locator('#print').evaluate(image => image.src.startsWith('file:'))
+    if (!localScan) assert.ok(canAnimate, 'Expected WebGL animation on hosted and packed editions')
     if (canAnimate) {
       assert.ok(await page.isHidden('#ink'), 'honors reduced motion')
       await page.tap('#life')
