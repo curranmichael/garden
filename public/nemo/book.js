@@ -76,7 +76,7 @@ const query = new URLSearchParams(location.search)
 const compare = window.compareLayouts || query.has('compare')
 const sample = find('#sample')
 const choices = [...document.querySelectorAll('[data-layout]')]
-let layout = compare && choices.some(b => b.dataset.layout === query.get('layout')) ? query.get('layout') : 'rows'
+let layout = compare && choices.some(b => b.dataset.layout === query.get('layout')) ? query.get('layout') : 'guided'
 let reader, page
 
 function menu() {
@@ -100,7 +100,7 @@ async function makePage(i) {
   await scan.decode()
   if (date) {
     article.dataset.date = date
-    article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"></div></div></div></div>'
+    article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"></div><div class="focus" hidden></div></div></div></div>'
   } else {
     const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
     article.innerHTML = `<div class="bookplate">
@@ -238,17 +238,22 @@ stage.addEventListener('pointerup', e => {
   if (Math.hypot(dx,dy) <= 9) {
     if (touch.print) reader?.magnify(e)
   } else if (!reader?.enlarged && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
-    if (dx < 0) turn.click()
-    else prev.click()
+    follow(dx < 0 ? 1 : -1)
   }
 })
+function follow(direction) {
+  if (reader?.enlarged) return
+  const button = find(direction > 0 ? '#ahead' : '#back')
+  if (!find('#steps').hidden && !button.disabled) button.click()
+  else if (direction > 0) turn.click()
+  else prev.click()
+}
 window.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning || e.target === sample) return
   if (e.key === 'Escape' && reader?.enlarged) reader.magnify()
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
-    if (e.key === 'ArrowRight') turn.click()
-    else prev.click()
+    follow(e.key === 'ArrowRight' ? 1 : -1)
   }
   if (find('#steps').hidden || (e.key === ' ' && e.target.closest('button'))) return
   if (['ArrowUp','ArrowDown',' '].includes(e.key)) {

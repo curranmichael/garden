@@ -76,7 +76,11 @@ try {
       await page.mouse.down()
       await page.mouse.move(65, 175, {steps: 8})
       await page.mouse.up()
-    } else await page.keyboard.press('ArrowRight')
+      assert.equal(await page.innerText('#progress'), '2 / 12')
+      await page.keyboard.press('ArrowRight')
+      assert.equal(await page.innerText('#progress'), '3 / 12')
+      await page.tap('#turn')
+    } else await page.tap('#turn')
   }
   await page.tap('.page.ending:not([inert]) .begin')
   await nav.nth(7).tap()
@@ -146,7 +150,7 @@ try {
   await page.goto(compare + '&layout=guided')
   await spread(8)
   const narrow = groups[stories[7].date].narrow
-  assert.equal(await page.locator('#marks button:visible').count(), narrow.length)
+  assert.equal(await page.locator('#marks button').count(), narrow.length)
   assert.equal(await page.locator('#marks button').nth(narrow.findIndex(([,b]) => b >= 13)).getAttribute('aria-current'), 'step')
   assert.deepEqual(errors, [])
   console.log('Passed 10 scans, 120 panels, three reading layouts, zoom, motion and navigation.')

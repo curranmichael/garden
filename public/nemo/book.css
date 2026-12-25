@@ -218,7 +218,12 @@ header button { pointer-events: auto }
   translate: -50% 50%;
   gap: 12px;
 }
-#steps button { display: grid; place-items: center; height: 42px; width: 44px; color: var(--gold) }
+#steps button { display: flex; align-items: center; justify-content: center; gap: .5em; height: 42px; min-width: 44px; color: var(--gold) }
+#steps span { font: clamp(18px, 2.3vh, 24px) Berkshire, Georgia, serif }
+#steps :is(#ahead,#back) { padding-inline: 12px; border-radius: 2em }
+#steps :is(#ahead,#back):hover:enabled { background: #fff1b919 }
+#progress { display: none; color: var(--cream); letter-spacing: .04em; font-variant-numeric: tabular-nums }
+#steps #marks button { min-width: 0 }
 #marks button { width: clamp(15px, 4.2vw, 25px) }
 #marks button::before { content: ''; width: 6px; height: 6px; border: 1px solid; rotate: 45deg }
 #marks [aria-current=step]::before { background: var(--gold); scale: 1.24 }
@@ -351,7 +356,10 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   #studies:not([hidden]) + #stage { top: 78px }
   #studies :is(button,select) { font-size: 14px }
   #steps { gap: 0 }
-  #marks button { width: min(4.5vw, 20px) }
+  #steps span { display: none }
+  #steps :is(#ahead,#back) { padding-inline: 5px }
+  #marks { display: none }
+  #progress { display: block; min-width: 82px; text-align: center; font-size: 17px }
   #edition { left: 37%; font-size: 13px }
 }
 @media (max-width: 360px) {
@@ -371,6 +379,15 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   nav time { display: none }
   .byline { font-size: 3.6vh }
   #turn { --size: 55px }
+  #steps span { display: none }
   #previous { padding: 3px; bottom: 10px }
   .begin { font-size: 14px }
 }
+.focus {
+  position: absolute;
+  inset-inline: 0;
+  box-shadow: 0 0 0 100vh #041530a8, 0 0 0 2px var(--gold);
+  pointer-events: none;
+}
+.zoomed .focus { display: none }
+.gliding .focus { transition: top .54s, height .54s }

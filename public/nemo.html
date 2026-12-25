@@ -75,9 +75,10 @@
       </button>
     </header>
     <footer id="steps" hidden>
-      <button id="back" aria-label="Earlier in this comic"><svg><use href="#arrow"/></svg></button>
+      <button id="back" aria-label="Earlier in this comic"><svg><use href="#arrow"/></svg><span>back</span></button>
       <div id="marks"></div>
-      <button id="ahead" aria-label="Further in this comic"><svg><use href="#arrow"/></svg></button>
+      <output id="progress" aria-label="Part"></output>
+      <button id="ahead" aria-label="Further in this comic"><span>next</span><svg><use href="#arrow"/></svg></button>
     </footer>
     <button id="previous" aria-label="Previous page" hidden><svg><use href="#arrow"/></svg></button>
     <button id="turn" aria-label="Turn the page">
@@ -103,7 +104,8 @@
     <h2 id="aboutTitle">Little Nemo<br>in Slumberland</h2>
     <p>Ten dreams from the Sunday pages of Winsor McCay, first printed in the <i>New York Herald</i> between 1905 and 1908.</p>
     <p>Everything that moves comes from McCay’s own drawings. The words are still in his original lettering.</p>
-    <p>Choose a Sunday. Tap the ink for a closer look, drag to explore, and tap again to zoom out. Pull the bottom corner for the next dream.</p>
+    <p>Swipe or use the arrows below the drawing to follow the story. Pull the bottom corner for a new dream.</p>
+    <p>Tap the ink for a closer look, drag to explore, and tap again to zoom out.</p>
     <p>Pause at any time to see the paper exactly as it was printed.</p>
     <p class="greeting">Merry Christmas!</p>
   </dialog>
