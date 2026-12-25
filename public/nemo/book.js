@@ -72,11 +72,6 @@ function flip(front, reverse, pull) {
   })
 }
 
-const query = new URLSearchParams(location.search)
-const compare = window.compareLayouts || query.has('compare')
-const sample = find('#sample')
-const choices = [...document.querySelectorAll('[data-layout]')]
-let layout = compare && choices.some(b => b.dataset.layout === query.get('layout')) ? query.get('layout') : 'guided'
 let reader, page
 
 function menu() {
@@ -100,7 +95,7 @@ async function makePage(i) {
   try { await scan.decode() } catch { return }
   if (date) {
     article.dataset.date = date
-    article.innerHTML = '<div class="folio"><div class="print"><div class="paper-size"><div class="picture"></div><div class="focus" hidden></div></div></div></div>'
+    article.innerHTML = '<div class="folio"><div class="print guided"><div class="paper-size"><div class="picture"></div><div class="focus" hidden></div></div></div></div>'
   } else {
     const ratio = scan.naturalWidth / (scan.naturalHeight * (i ? .157 : .201))
     article.innerHTML = `<div class="bookplate">
@@ -124,14 +119,13 @@ async function go(i, pull, anchor = 1) {
   const incoming = await makePage(i)
   if (!incoming) {
     turning = false
-    sample.value = current
     find('#edition').textContent = 'page unavailable'
     find('#edition').hidden = false
     return
   }
   const {article, source, scan} = incoming
   pages.append(article)
-  const next = article.dataset.date && compose(article, layout, anchor)
+  const next = article.dataset.date && compose(article, anchor)
   if (page) {
     page.inert = true
     turn.classList.add('turning')
@@ -155,7 +149,6 @@ async function go(i, pull, anchor = 1) {
     find('#edition').textContent = dateLabel(source)
     reader.mount()
   }
-  sample.value = i
   turning = false
   scan.after(ink)
   if (film && !scan.src.startsWith('file:')) {
@@ -164,22 +157,11 @@ async function go(i, pull, anchor = 1) {
   }
 }
 
-function reframe(mode) {
-  if (turning) return
-  layout = mode
-  choices.forEach(b => b.setAttribute('aria-pressed', b.dataset.layout === mode))
-  if (!reader) return
-  reader = compose(page, layout, reader.position())
+window.addEventListener('resize', () => {
+  if (!reader || turning) return
+  reader = compose(page, reader.position)
   reader.mount()
-}
-if (compare) {
-  find('#studies').hidden = false
-  dreams.forEach(({title}, i) => sample.add(new Option(i ? title : 'Contents', i)))
-  sample.onchange = () => go(Number(sample.value))
-  for (const b of choices) b.onclick = () => reframe(b.dataset.layout)
-  reframe(layout)
-}
-window.addEventListener('resize', () => reframe(layout))
+})
 turn.onclick = e => {
   if (!e.detail || !draggedCorner) go((current + 1) % dreams.length)
 }
@@ -258,7 +240,7 @@ function follow(direction) {
   else prev.click()
 }
 window.addEventListener('keydown', e => {
-  if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning || e.target === sample) return
+  if (e.altKey || e.metaKey || e.ctrlKey || about.open || turning) return
   if (e.key === 'Escape' && reader?.enlarged) reader.magnify()
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
@@ -270,6 +252,9 @@ window.addEventListener('keydown', e => {
     find(e.key === 'ArrowUp' || e.shiftKey ? '#back' : '#ahead').click()
   }
 })
-const initial = Number(query.get('comic')) || (compare ? 8 : 0)
-const focusPanel = Number(query.get('panel')) || (compare && initial === 8 ? 13 : 1)
+// The original comparison link opened on the Walking Bed skyline.
+const query = new URLSearchParams(location.search)
+const preview = query.has('compare') && !query.has('comic')
+const initial = Number(query.get('comic')) || (preview ? 8 : 0)
+const focusPanel = Number(query.get('panel')) || (preview ? 13 : 1)
 go(dreams[initial] ? initial : 0, null, panels[dreams[initial]?.date]?.[focusPanel-1] ? focusPanel : 1)

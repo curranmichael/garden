@@ -17,7 +17,6 @@ const font = 'BerkshireSwash-Regular.ttf'
 const css = read('book.css').toString().replace(font, files[font])
 delete files[font]
 const scripts = [`window.bookFiles = ${JSON.stringify(files)}`]
-if (process.argv.includes('--compare')) scripts.push('window.compareLayouts = true')
 const html = read('../nemo.html').toString()
   .replace('<link rel="stylesheet" href="nemo/book.css">', () => `<style>/*${read('OFL.txt')}*/\n${css}</style>`)
   .replace(/<script defer src="nemo\/(\w+\.js)"><\/script>/g, (_, file) => {

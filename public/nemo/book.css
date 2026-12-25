@@ -195,7 +195,6 @@ header button { pointer-events: auto }
   background: #eee1bc;
   box-shadow: 0 0 0 3px #483624, 0 15px 38px #0006;
 }
-.print.rows { overflow-y: auto; touch-action: pan-y pinch-zoom }
 .print.zoomed { overflow: auto; cursor: zoom-out; touch-action: auto }
 .print:active { cursor: grabbing }
 .paper-size { overflow: hidden; position: relative }
@@ -317,22 +316,6 @@ dialog .close { position: absolute; top: 17px; right: 17px }
 dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
 .still * { transition: none !important }
 
-/* Visible only in the separate comparison edition. */
-#studies {
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2em;
-  background: #071322;
-  border-bottom: 1px solid #fed28b50;
-  font: 15px Georgia,serif;
-}
-#studies select { background: #0d1a30; color: var(--cream); border: 0; font: inherit; padding: 6px }
-#studies button { padding: .45em .85em; border-radius: 1em }
-#studies button[aria-pressed=true] { color: var(--night); background: #f4cc8e }
-#studies:not([hidden]) + #stage { top: 52px }
-
 @media(max-aspect-ratio: 11/10) {
   nav time { font-size: .76em }
   nav button { font-size: min(2.45vw, 2.4vh) }
@@ -352,9 +335,6 @@ dialog::backdrop { background: #070c21c9; backdrop-filter: blur(6px) }
   .byline { font-size: min(4.5vw,2.3vh) }
 }
 @media (max-width: 550px) {
-  #studies { flex-direction: column; gap: 2px; height: 78px }
-  #studies:not([hidden]) + #stage { top: 78px }
-  #studies :is(button,select) { font-size: 14px }
   #steps { gap: 0 }
   #steps span { display: none }
   #steps :is(#ahead,#back) { padding-inline: 5px }

@@ -12,10 +12,6 @@ try {
   page.setDefaultTimeout(5000)
   if (url.startsWith('file:')) await page.context().setOffline(true)
   await page.goto(url)
-  if (await page.evaluate(() => window.compareLayouts)) {
-    await page.waitForSelector('.page.comic:not([inert])')
-    await page.tap('#contents')
-  }
   const nav = page.locator('.page.cover:not([inert]) nav button:visible')
   await nav.first().waitFor()
   assert.equal(await page.locator('#audio, #reader, .player, blockquote').count(), 0)
@@ -45,16 +41,23 @@ try {
     }
   }
 
-  const scan = page.locator('.page.comic:not([inert]) .print .picture img.scan')
-  async function spread(i) {
+  const scan = page.locator('.page.comic:not([inert]) .print.guided .picture img.scan')
+  const marks = page.locator('#marks button')
+  async function spread(i, panel = 1) {
     const {title, date} = stories[i-1]
+    const {width, height} = page.viewportSize()
+    const parts = groups[date][width < height ? 'narrow' : 'wide']
+    const step = parts.findIndex(([,last]) => last >= panel)
     const comic = page.locator(`.page.comic[data-date="${date}"]:not([inert])`)
     await comic.waitFor()
-    assert.equal(await comic.locator('.player, blockquote').count(), 0)
+    assert.equal(await page.locator('#studies, [data-layout], .player, blockquote').count(), 0)
+    assert.equal(await marks.count(), parts.length, title)
+    assert.equal(await marks.nth(step).getAttribute('aria-current'), 'step', title)
     assert.equal(await comic.locator('.print .picture #ink').count(), 1)
     assert.ok((await scan.getAttribute('alt')).includes(title), title)
     const print = await comic.locator('.print').boundingBox()
-    assert.ok(print.width > 200 && print.height > 180 && print.y + 180 <= page.viewportSize().height, title)
+    assert.ok(print.width > 200 && print.height > 180 && print.y + 180 <= height, title)
+    if (panel === 1) assert.ok(Math.abs((await scan.boundingBox()).y - print.y) < 1, title + ' opens at the top')
     assert.ok(await scan.evaluate(async (img, file) => {
       await img.decode()
       return (img.src.endsWith(file) || img.src === window.bookFiles?.[file]) &&
@@ -74,17 +77,17 @@ try {
       await page.tap('#zoom')
       await page.waitForSelector('.print:not(.zoomed)')
       assert.equal((await scan.boundingBox()).width, width)
-      await page.tap('#turn')
     } else if (i === 2) {
+      const count = groups[stories[i-1].date].narrow.length
       await page.mouse.move(305, 175)
       await page.mouse.down()
       await page.mouse.move(65, 175, {steps: 8})
       await page.mouse.up()
-      assert.equal(await page.innerText('#progress'), '2 / 12')
+      assert.equal(await page.innerText('#progress'), '2 / ' + count)
       await page.keyboard.press('ArrowRight')
-      assert.equal(await page.innerText('#progress'), '3 / 12')
-      await page.tap('#turn')
-    } else await page.tap('#turn')
+      assert.equal(await page.innerText('#progress'), '3 / ' + count)
+    }
+    await page.tap('#turn')
   }
   await page.tap('.page.ending:not([inert]) .begin')
   await nav.nth(7).tap()
@@ -136,42 +139,34 @@ try {
   await page.click('#motion')
   assert.ok(await page.isHidden('#ink'))
 
-  const compare = url + '?compare&comic=8&panel=13'
-  await page.goto(compare)
-  await spread(8)
-  assert.equal(await page.inputValue('#sample'), '8')
-  await page.click('[data-layout=sheet]')
-  assert.ok(await page.isHidden('#steps'))
-  await page.tap('#zoom')
-  await page.waitForSelector('.print.sheet.zoomed')
-  await page.tap('#zoom')
-  for (const layout of ['rows', 'guided']) {
-    await page.click(`[data-layout=${layout}]`)
-    const print = page.locator('.print.' + layout)
-    const marks = page.locator('#marks button:visible')
-    const current = page.locator('#marks [aria-current=step]')
-    assert.ok(await print.isVisible() && await marks.count() >= 2, layout)
-    await marks.first().click()
-    assert.ok(await page.isDisabled('#back'))
-    const top = (await scan.boundingBox()).y
-    assert.ok(Math.abs(top - (await print.boundingBox()).y) < 1, 'reading starts at the title strip')
-    await page.click('#ahead')
-    assert.equal(await current.getAttribute('aria-label'), await marks.nth(1).getAttribute('aria-label'))
-    assert.ok((await scan.boundingBox()).y < top, layout)
-    await page.click('#back')
-    assert.equal((await scan.boundingBox()).y, top)
-    await marks.last().click()
-    const frame = await print.boundingBox(), sheet = await scan.boundingBox()
-    assert.ok(Math.abs(sheet.y + sheet.height - frame.y - frame.height) < 1, 'the last stop reaches the bottom margin')
+  for (let i = 3; i <= stories.length; i++) {
+    await page.click('#turn')
+    await spread(i)
   }
+  assert.ok(await page.isDisabled('#back'))
+  const top = (await scan.boundingBox()).y
+  await page.click('#ahead')
+  assert.equal(await marks.nth(1).getAttribute('aria-current'), 'step')
+  assert.ok((await scan.boundingBox()).y < top)
+  await page.click('#back')
+  assert.equal((await scan.boundingBox()).y, top)
+  await marks.last().click()
+  const frame = await page.locator('.print').boundingBox(), sheet = await scan.boundingBox()
+  assert.ok(Math.abs(sheet.y + sheet.height - frame.y - frame.height) < 1, 'the last stop reaches the bottom margin')
+  await page.click('#ahead')
+  await page.waitForSelector('.page.ending:not([inert])')
+
+  await page.goto(url + '?comic=8&panel=13')
+  await spread(8, 13)
   await page.setViewportSize({width: 375, height: 667})
-  await page.goto(compare + '&layout=guided')
-  await spread(8)
-  const narrow = groups[stories[7].date].narrow
-  assert.equal(await page.locator('#marks button').count(), narrow.length)
-  assert.equal(await page.locator('#marks button').nth(narrow.findIndex(([,b]) => b >= 13)).getAttribute('aria-current'), 'step')
+  await marks.nth(groups[stories[7].date].narrow.length - 1).waitFor({state:'attached'})
+  await spread(8, 13)
+  await page.goto(url + '?compare&layout=guided')
+  await spread(8, 13)
+  await page.goto(url + '?compare&layout=rows&comic=8&panel=13')
+  await spread(8, 13)
   assert.deepEqual(errors, [])
-  console.log('Passed 10 scans, 120 panels, three reading layouts, zoom, motion and navigation.')
+  console.log('Passed 10 scans, 120 panels, guided reading on desktop and phone, zoom, motion and navigation.')
 } finally {
   await browser.close()
 }
